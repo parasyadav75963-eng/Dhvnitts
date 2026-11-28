@@ -54,6 +54,7 @@ object EloquenceBridge {
             activeEngine?.let { eng ->
                 eng.setSampleRate(validHz)
                 eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+            eng.setAbbreviations(true)
             }
         }
     }
@@ -156,6 +157,7 @@ object EloquenceBridge {
             val eng = EvvEngine.open(langCode) ?: return null
             eng.setSampleRate(preferredSampleRateHz)
             eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+            eng.setAbbreviations(true)
             activeEngine = eng
             activeLangCode = langCode
             activePreset = -1
@@ -164,6 +166,7 @@ object EloquenceBridge {
         if (eng.sampleRateHz != preferredSampleRateHz) {
             eng.setSampleRate(preferredSampleRateHz)
             eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+            eng.setAbbreviations(true)
         }
         if (activePreset != presetIdx) {
             eng.applyVoice(presetIdx)
@@ -196,6 +199,65 @@ object EloquenceBridge {
             buf[i + 1] = ((clamped shr 8) and 0xFF).toByte()
             i += 2
         }
+    }
+
+
+    @JvmStatic
+    fun isVoiceEnabled(ctx: Context?, key: String?): Boolean {
+        if (ctx == null || key.isNullOrEmpty()) return true
+        return ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).getBoolean("voice_enabled_$key", true)
+    }
+
+    @JvmStatic
+    fun setVoiceEnabled(ctx: Context?, key: String?, enabled: Boolean) {
+        if (ctx == null || key.isNullOrEmpty()) return
+        ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).edit().putBoolean("voice_enabled_$key", enabled).apply()
+    }
+
+    @JvmStatic
+    fun expandEmojisAndPunctuation(input: String, puncMode: Int): String {
+        if (input.isEmpty()) return ""
+        val sb = StringBuilder(input.length + 32)
+        var i = 0
+        while (i < input.length) {
+            val cp = input.codePointAt(i)
+            val cc = Character.charCount(cp)
+            i += cc
+            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D) continue
+            val isEmoji = cp >= 0x1F000 || (cp in 0x2600..0x27BF) || (cp in 0x2300..0x23FF) || (cp in 0x2B00..0x2BFF)
+            if (isEmoji) {
+                val nm = try { Character.getName(cp) } catch (_: Throwable) { null }
+                if (!nm.isNullOrEmpty()) sb.append(' ').append(nm.lowercase().replace('_', ' ')).append(' ')
+                continue
+            }
+            if (cc == 1) {
+                val c = cp.toChar()
+                val sp = when {
+                    puncMode >= 1 && c == '₹' -> " rupees "
+                    puncMode >= 1 && c == '%' -> " percent "
+                    puncMode >= 1 && c == '&' -> " and "
+                    puncMode >= 1 && c == '@' -> " at "
+                    puncMode >= 1 && c == '#' -> " hash "
+                    puncMode >= 1 && c == '$' -> " dollar "
+                    puncMode >= 1 && c == '+' -> " plus "
+                    puncMode >= 1 && c == '=' -> " equals "
+                    puncMode >= 2 && c == ':' -> " colon "
+                    puncMode >= 2 && c == ';' -> " semicolon "
+                    puncMode >= 2 && c == '(' -> " open paren "
+                    puncMode >= 2 && c == ')' -> " close paren "
+                    puncMode >= 2 && c == '/' -> " slash "
+                    puncMode >= 2 && c == '*' -> " star "
+                    puncMode >= 3 && c == '.' -> " dot "
+                    puncMode >= 3 && c == ',' -> " comma "
+                    puncMode >= 3 && c == '?' -> " question mark "
+                    puncMode >= 3 && c == '!' -> " exclamation mark "
+                    puncMode >= 3 && c == '-' -> " dash "
+                    else -> null
+                }
+                if (sp != null) sb.append(sp) else sb.append(c)
+            } else sb.appendCodePoint(cp)
+        }
+        return sb.toString().replace(Regex("\\s+"), " ").trim()
     }
 
     @JvmStatic

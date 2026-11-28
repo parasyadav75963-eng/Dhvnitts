@@ -134,10 +134,13 @@ public class TtsService extends TextToSpeechService {
         if (getCleanLocaleForFilename(new File(defPath).getName()).getLanguage().equalsIgnoreCase(iso)) return defPath;
         String suf = defPath.contains("__turbo") ? "__turbo.onnx" : (defPath.contains("__crisp") ? "__crisp.onnx" : (defPath.contains("__sonic") ? "__sonic.onnx" : ".onnx"));
         for (File f : getInstalledModelFiles()) {
-            String fn = f.getName();
-            if (getCleanLocaleForFilename(fn).getLanguage().equalsIgnoreCase(iso) && fn.endsWith(suf)) return f.getAbsolutePath();
+            String fn = f.getName(), fk = fn.replace(".onnx", "");
+            if (EloquenceBridge.isVoiceEnabled(this, fk) && getCleanLocaleForFilename(fn).getLanguage().equalsIgnoreCase(iso) && fn.endsWith(suf)) return f.getAbsolutePath();
         }
-        for (File f : getInstalledModelFiles()) if (getCleanLocaleForFilename(f.getName()).getLanguage().equalsIgnoreCase(iso)) return f.getAbsolutePath();
+        for (File f : getInstalledModelFiles()) {
+            String fk = f.getName().replace(".onnx", "");
+            if (EloquenceBridge.isVoiceEnabled(this, fk) && getCleanLocaleForFilename(f.getName()).getLanguage().equalsIgnoreCase(iso)) return f.getAbsolutePath();
+        }
         return defPath;
     }
 
@@ -286,6 +289,25 @@ public class TtsService extends TextToSpeechService {
         return out;
     }
 
+    private String cleanForEloquence(String in, int numMode, int puncMode) {
+        if (TextUtils.isEmpty(in)) return "";
+        String o = in;
+        for (java.util.Map.Entry<String, String> e : PronunciationDictionary.getCustomEntries(this).entrySet()) {
+            String k = e.getKey().trim(), v = e.getValue().trim();
+            if (!k.isEmpty() && !v.isEmpty()) o = o.replaceAll("(?i)(?<!\\w)" + java.util.regex.Pattern.quote(k) + "(?!\\w)", v);
+        }
+        if (numMode == 1) o = o.replaceAll("(\\d)", " $1 ");
+        return EloquenceBridge.expandEmojisAndPunctuation(o, puncMode);
+    }
+
+    private String findEnabledPiperHindi() {
+        for (File f : getInstalledModelFiles()) {
+            String k = f.getName().replace(".onnx", "");
+            if (getCleanLocaleForFilename(k).getLanguage().equalsIgnoreCase("hi") && EloquenceBridge.isVoiceEnabled(this, k)) return f.getAbsolutePath();
+        }
+        return "";
+    }
+
     @Override protected void onSynthesizeText(SynthesisRequest req, SynthesisCallback cb) {
         isStopped = false;
         NotificationHelper.checkInBackground(this);
@@ -301,9 +323,38 @@ public class TtsService extends TextToSpeechService {
             int pitchPct = Math.max(25, Math.min(200, pitchPref * 2));
             int numM = prefs != null ? prefs.getInt("num_pos", 0) : 0;
             int puncM = prefs != null ? prefs.getInt("punc_pos", 0) : 0;
-            String normEvv = cleanAndNormalizeText(cs.toString(), numM, puncM);
+            String rawStr = cs.toString();
+            String piperHi = findEnabledPiperHindi();
+            if (!savedKeyEvv.startsWith("evv__hi_") && !piperHi.isEmpty() && com.blindtechnexus.freeeloquencetts.pronunciation.DevanagariPronunciation.hasDevanagari(rawStr)) {
+                EloquenceBridge.loadPrefs(this);
+                int outSr = EloquenceBridge.getActiveSampleRate();
+                cb.start(outSr, AudioFormat.ENCODING_PCM_16BIT, 1);
+                int maxB = cb.getMaxBufferSize() > 0 ? cb.getMaxBufferSize() : 4096;
+                String esp = PiperEngine.setupEspeakData(this);
+                float homeSpd = Math.max(0.5f, Math.min(2.0f, ratePref / 50f));
+                float tbSpd = (sysRate > 0) ? Math.max(0.5f, Math.min(2.5f, sysRate / 100f)) : 1.0f;
+                float piperSpd = forceSpd ? homeSpd : Math.max(0.45f, Math.min(2.5f, tbSpd * homeSpd));
+                float pitchFactor = 0.5f + (pitchPref / 100.0f);
+                for (String[] seg : segmentByScript(rawStr, "en")) {
+                    if (isStopped) break;
+                    if ("hi".equals(seg[1])) {
+                        synchronized (PiperEngine.class) {
+                            byte[] rawHi = synthDual(cleanAndNormalizeText(seg[0], numM, puncM), piperHi, esp, piperSpd);
+                            if (rawHi != null && rawHi.length > 0) {
+                                byte[] pcmHi = resampleAndEnhance(rawHi, VoiceLangHelper.readSampleRate(new File(piperHi + ".json")), outSr, pitchFactor);
+                                for (int off = 0; off < pcmHi.length && !isStopped; ) { int l = Math.min(maxB, pcmHi.length - off); cb.audioAvailable(pcmHi, off, l); off += l; }
+                            }
+                        }
+                    } else {
+                        byte[] pcmEn = EloquenceBridge.synthesizePcm(savedKeyEvv, cleanForEloquence(seg[0], numM, puncM), ratePct, pitchPct);
+                        for (int off = 0; off < pcmEn.length && !isStopped; ) { int l = Math.min(maxB, pcmEn.length - off); cb.audioAvailable(pcmEn, off, l); off += l; }
+                    }
+                }
+                cb.done();
+                return;
+            }
             EloquenceBridge.loadPrefs(this);
-            EloquenceBridge.streamToCallback(savedKeyEvv, normEvv, ratePct, pitchPct, cb, () -> isStopped);
+            EloquenceBridge.streamToCallback(savedKeyEvv, cleanForEloquence(rawStr, numM, puncM), ratePct, pitchPct, cb, () -> isStopped);
             cb.done();
             return;
         }

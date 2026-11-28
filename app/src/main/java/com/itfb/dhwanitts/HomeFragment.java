@@ -199,7 +199,7 @@ public class HomeFragment extends Fragment {
         ArrayList<String> vNames = new ArrayList<>();
         int targetIdx = 0;
         for (VoiceModel vm : allDownloadedVoices) {
-            if (vm.getLanguageName().equals(lang)) {
+            if (vm.getLanguageName().equals(lang) && EloquenceBridge.isVoiceEnabled(getContext(), vm.getKey())) {
                 currentVoicesForLang.add(vm);
                 vNames.add(vm.getVoiceName());
                 if (!targetKey.isEmpty() && vm.getKey().equals(targetKey)) targetIdx = vNames.size() - 1;
@@ -346,7 +346,7 @@ public class HomeFragment extends Fragment {
 
     private void openTtsDrawerMenu() {
         String[] items = {
-            "Active Mix Languages (Real-Time Toggles)",
+            "Manage Active Voices (Show/Hide & Mix)",
             "Smart Time Announcer",
             "Smart Battery & Power Announcer",
             "Smart Call Announcer",
@@ -405,28 +405,26 @@ public class HomeFragment extends Fragment {
     }
 
     private void showMixLanguageTogglesDialog() {
-        java.util.LinkedHashMap<String, String> langMap = new java.util.LinkedHashMap<>();
-        for (VoiceModel vm : allDownloadedVoices) {
-            String k = vm.getKey().toLowerCase();
-            String iso = k.length() >= 2 ? k.substring(0, 2) : "en";
-            if (!langMap.containsKey(iso)) langMap.put(iso, vm.getLanguageName());
-        }
-        if (langMap.isEmpty()) { Toast.makeText(getContext(), "No downloaded voices found!", Toast.LENGTH_SHORT).show(); return; }
+        if (allDownloadedVoices.isEmpty()) { Toast.makeText(getContext(), "No voices found!", Toast.LENGTH_SHORT).show(); return; }
         android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
         android.widget.LinearLayout list = new android.widget.LinearLayout(requireContext());
         list.setOrientation(android.widget.LinearLayout.VERTICAL);
         list.setPadding(48, 24, 48, 24);
-        for (java.util.Map.Entry<String, String> e : langMap.entrySet()) {
-            final String iso = e.getKey(), name = e.getValue();
+        for (VoiceModel vm : allDownloadedVoices) {
+            final String vKey = vm.getKey();
             Switch sw = new Switch(requireContext());
-            sw.setText(name + " (" + iso.toUpperCase() + ")");
-            sw.setTextSize(16f);
-            sw.setPadding(0, 18, 0, 18);
-            sw.setChecked(prefs.getBoolean("mix_lang_enabled_" + iso, true));
-            sw.setOnCheckedChangeListener((b, isChecked) -> prefs.edit().putBoolean("mix_lang_enabled_" + iso, isChecked).apply());
+            sw.setText(vm.getLanguageName() + " - " + vm.getVoiceName());
+            sw.setTextSize(15f);
+            sw.setPadding(0, 14, 0, 14);
+            sw.setChecked(EloquenceBridge.isVoiceEnabled(requireContext(), vKey));
+            sw.setOnCheckedChangeListener((b, isChecked) -> EloquenceBridge.setVoiceEnabled(requireContext(), vKey, isChecked));
             list.addView(sw);
         }
         sv.addView(list);
-        new android.app.AlertDialog.Builder(requireContext()).setTitle("Active Mix Languages").setView(sv).setPositiveButton("Done", null).show();
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Manage Active Voices")
+                .setView(sv)
+                .setPositiveButton("Done", (d, w) -> refreshAllData())
+                .show();
     }
 }
