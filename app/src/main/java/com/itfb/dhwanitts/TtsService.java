@@ -325,7 +325,7 @@ public class TtsService extends TextToSpeechService {
             int puncM = prefs != null ? prefs.getInt("punc_pos", 0) : 0;
             String rawStr = cs.toString();
             String piperHi = findEnabledPiperHindi();
-            if (!savedKeyEvv.startsWith("evv__hi_") && !piperHi.isEmpty() && com.blindtechnexus.freeeloquencetts.pronunciation.DevanagariPronunciation.hasDevanagari(rawStr)) {
+            if (!savedKeyEvv.startsWith("evv__hi_") && !piperHi.isEmpty() && com.blindtechnexus.freeeloquencetts.pronunciation.DevanagariPronunciation.INSTANCE.hasDevanagari(rawStr)) {
                 EloquenceBridge.loadPrefs(this);
                 int outSr = EloquenceBridge.getActiveSampleRate();
                 cb.start(outSr, AudioFormat.ENCODING_PCM_16BIT, 1);
