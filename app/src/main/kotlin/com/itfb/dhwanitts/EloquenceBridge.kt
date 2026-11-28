@@ -1,5 +1,6 @@
 package com.itfb.dhwanitts
 
+import android.content.Context
 import android.media.AudioFormat
 import android.speech.tts.SynthesisCallback
 import com.blindtechnexus.freeeloquencetts.Eci
@@ -13,21 +14,58 @@ object EloquenceBridge {
     const val MODE_ELOQUENCE = "Built-in ITFB Eloquence"
     const val KEY_PREFIX = "evv__"
 
+    @JvmField
+    val SUPPORTED_RATES_HZ = intArrayOf(8000, 11025, 16000, 22050, 32000, 44100, 48000)
+
+    @JvmField
+    val SUPPORTED_RATE_LABELS = arrayOf(
+        "8 kHz (8000 Hz - Classic Phone)",
+        "11.025 kHz (11025 Hz - Original Eloquence)",
+        "16 kHz (16000 Hz - Wideband)",
+        "22.05 kHz (22050 Hz - Crisp Default)",
+        "32 kHz (32000 Hz - Super Wideband)",
+        "44.1 kHz (44100 Hz - CD Quality)",
+        "48 kHz (48000 Hz - Studio HD)"
+    )
+
     private val lock = Any()
     @Volatile private var activeEngine: EvvEngine? = null
     @Volatile private var activeLangCode: Int = -1
     @Volatile private var activePreset: Int = -1
+    @Volatile private var preferredSampleRateHz: Int = 22050
 
     @JvmStatic
     fun isEloquenceKey(key: String?): Boolean =
         !key.isNullOrEmpty() && key.startsWith(KEY_PREFIX)
 
     @JvmStatic
+    fun loadPrefs(ctx: Context?) {
+        if (ctx == null) return
+        val prefs = ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE)
+        val savedHz = prefs.getInt("evv_sample_rate_hz", 22050)
+        setPreferredSampleRate(savedHz)
+    }
+
+    @JvmStatic
+    fun setPreferredSampleRate(hz: Int) {
+        val validHz = Eci.nearestSampleRate(hz)
+        preferredSampleRateHz = validHz
+        synchronized(lock) {
+            activeEngine?.let { eng ->
+                eng.setSampleRate(validHz)
+                eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+            }
+        }
+    }
+
+    @JvmStatic
+    fun getActiveSampleRate(): Int = activeEngine?.sampleRateHz ?: preferredSampleRateHz
+
+    @JvmStatic
     fun getBuiltInVoices(): ArrayList<VoiceModel> {
         val list = ArrayList<VoiceModel>()
         val presets = Eci.PRESET_NAMES
 
-        // 1. Hindi (Devanagari via built-in DevanagariPronunciation + US English phonetics)
         for (i in presets.indices) {
             list.add(
                 VoiceModel(
@@ -45,7 +83,6 @@ object EloquenceBridge {
             )
         }
 
-        // 2. All 8 built-in OpenEVV languages (US/UK English, German, Spanish, French, Italian)
         for (lang in Eci.LANGUAGES) {
             val langName = when (lang.iso2Language) {
                 "en" -> "English"
@@ -117,16 +154,20 @@ object EloquenceBridge {
         }
         if (activeEngine == null) {
             val eng = EvvEngine.open(langCode) ?: return null
-            eng.setSampleRate(22050)
-            eng.setUpsampleMethod(Eci.UPSAMPLE_LINEAR)
+            eng.setSampleRate(preferredSampleRateHz)
+            eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
             activeEngine = eng
             activeLangCode = langCode
             activePreset = -1
         }
         val eng = activeEngine ?: return null
+        if (eng.sampleRateHz != preferredSampleRateHz) {
+            eng.setSampleRate(preferredSampleRateHz)
+            eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+        }
         if (activePreset != presetIdx) {
             eng.applyVoice(presetIdx)
-            eng.setVolume(90) // Safe headroom to prevent distortion/clipping
+            eng.setVolume(100)
             activePreset = presetIdx
         }
         return eng
@@ -142,14 +183,14 @@ object EloquenceBridge {
         }
     }
 
-    // Soft-limiter to keep audio loud, crisp and 100% distortion-free
-    private fun cleanPcmInPlace(buf: ByteArray, length: Int) {
+    // Clean full loudness boost with smooth soft-knee limiter (zero distortion)
+    private fun enhanceCleanLoudness(buf: ByteArray, length: Int) {
         var i = 0
         while (i + 1 < length) {
             val sample = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toInt()
-            var v = sample * 1.15f
-            if (v > 27000f) v = 27000f + (tanh(((v - 27000f) / 8000f).toDouble()).toFloat() * 5200f)
-            else if (v < -27000f) v = -27000f - (tanh(((-v - 27000f) / 8000f).toDouble()).toFloat() * 5200f)
+            var v = sample * 1.30f
+            if (v > 25000f) v = 25000f + (tanh(((v - 25000f) / 10000f).toDouble()).toFloat() * 7200f)
+            else if (v < -25000f) v = -25000f - (tanh(((-v - 25000f) / 10000f).toDouble()).toFloat() * 7200f)
             val clamped = v.roundToInt().coerceIn(-32760, 32760)
             buf[i] = (clamped and 0xFF).toByte()
             buf[i + 1] = ((clamped shr 8) and 0xFF).toByte()
@@ -187,7 +228,7 @@ object EloquenceBridge {
             val eng = ensureEngineLocked(parseLangCode(voiceKey), parsePresetIndex(voiceKey)) ?: return false
             eng.setRatePercent(ratePercent.coerceIn(20, 400))
             eng.setPitchPercent(pitchPercent.coerceIn(25, 200))
-            eng.setVolume(90)
+            eng.setVolume(100)
 
             val sr = eng.sampleRateHz
             cb.start(sr, AudioFormat.ENCODING_PCM_16BIT, 1)
@@ -199,7 +240,7 @@ object EloquenceBridge {
             while (!isStopped()) {
                 val n = eng.read(buf, EvvEngine.READ_TIMEOUT_MS)
                 if (n <= 0) break
-                cleanPcmInPlace(buf, n)
+                enhanceCleanLoudness(buf, n)
                 cb.audioAvailable(buf, 0, n)
                 wroteAny = true
             }
@@ -221,7 +262,7 @@ object EloquenceBridge {
             val eng = ensureEngineLocked(parseLangCode(voiceKey), parsePresetIndex(voiceKey)) ?: return ByteArray(0)
             eng.setRatePercent(ratePercent.coerceIn(20, 400))
             eng.setPitchPercent(pitchPercent.coerceIn(25, 200))
-            eng.setVolume(90)
+            eng.setVolume(100)
             if (!eng.speak(processed) { false }) return ByteArray(0)
 
             val out = ByteArrayOutputStream()
@@ -229,7 +270,7 @@ object EloquenceBridge {
             while (true) {
                 val n = eng.read(buf, EvvEngine.READ_TIMEOUT_MS)
                 if (n <= 0) break
-                cleanPcmInPlace(buf, n)
+                enhanceCleanLoudness(buf, n)
                 out.write(buf, 0, n)
             }
             return out.toByteArray()

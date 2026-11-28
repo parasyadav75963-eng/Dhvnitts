@@ -283,8 +283,9 @@ public class HomeFragment extends Fragment {
             Toast.makeText(getContext(), "Playing Eloquence Preview...", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
                 String sample = PronunciationDictionary.apply(appCtxEvv, VoiceLangHelper.getSampleTextForVoice(testVm.getKey().replace(EloquenceBridge.KEY_PREFIX, "")));
+                EloquenceBridge.loadPrefs(appCtxEvv);
                 byte[] pcm = EloquenceBridge.synthesizePcm(testVm.getKey(), sample, ratePct, pitchPct);
-                if (pcm != null && pcm.length > 0) PiperAudioPlayer.playAudio(pcm, 22050);
+                if (pcm != null && pcm.length > 0) PiperAudioPlayer.playAudio(pcm, EloquenceBridge.getActiveSampleRate());
             }).start();
             return;
         }
@@ -350,6 +351,7 @@ public class HomeFragment extends Fragment {
             "Smart Battery & Power Announcer",
             "Smart Call Announcer",
             "Quiet Hours Settings",
+            "Eloquence Audio Quality (kHz)",
             "Watch Official Tutorial"
         };
         new android.app.AlertDialog.Builder(requireContext())
@@ -360,9 +362,45 @@ public class HomeFragment extends Fragment {
                     else if (which == 2) AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext(), allDownloadedVoices);
                     else if (which == 3) AnnouncerDialogs.showCallAnnouncerDialog(requireContext(), allDownloadedVoices);
                     else if (which == 4) AnnouncerDialogs.showQuietHoursDialog(requireContext());
-                    else if (which == 5) startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://youtu.be/pt9vaF64-EY?si=fxSYcQs0OgGwDSHW")));
+                    else if (which == 5) showEloquenceSampleRateDialog();
+                    else if (which == 6) startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://youtu.be/pt9vaF64-EY?si=fxSYcQs0OgGwDSHW")));
                 })
                 .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showEloquenceSampleRateDialog() {
+        int curHz = prefs.getInt("evv_sample_rate_hz", 22050);
+        int selIdx = 3;
+        for (int i = 0; i < EloquenceBridge.SUPPORTED_RATES_HZ.length; i++) {
+            if (EloquenceBridge.SUPPORTED_RATES_HZ[i] == curHz) { selIdx = i; break; }
+        }
+        android.widget.LinearLayout box = new android.widget.LinearLayout(requireContext());
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setPadding(48, 24, 48, 24);
+        TextView lbl = new TextView(requireContext());
+        lbl.setText("Select Eloquence Sample Rate (kHz):");
+        lbl.setTextSize(15f);
+        box.addView(lbl);
+        Spinner sp = new Spinner(requireContext());
+        sp.setContentDescription("Select Eloquence Sample Rate in kilohertz");
+        ArrayAdapter<String> ad = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, EloquenceBridge.SUPPORTED_RATE_LABELS);
+        sp.setAdapter(ad);
+        sp.setSelection(selIdx);
+        box.addView(sp);
+        new android.app.AlertDialog.Builder(requireContext())
+                .setTitle("Eloquence Audio Quality (kHz)")
+                .setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    int idx = sp.getSelectedItemPosition();
+                    if (idx >= 0 && idx < EloquenceBridge.SUPPORTED_RATES_HZ.length) {
+                        int chosenHz = EloquenceBridge.SUPPORTED_RATES_HZ[idx];
+                        prefs.edit().putInt("evv_sample_rate_hz", chosenHz).apply();
+                        EloquenceBridge.setPreferredSampleRate(chosenHz);
+                        Toast.makeText(getContext(), "Eloquence set to " + EloquenceBridge.SUPPORTED_RATE_LABELS[idx], Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 

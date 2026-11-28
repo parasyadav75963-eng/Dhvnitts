@@ -59,7 +59,15 @@ public class PronunciationDictionary {
                  .replaceAll("(?i)\\b5g\\b", "5 G")
                  .replaceAll("(?i)\\b4g\\b", "4 G")
                  .replaceAll("(?i)\\bhd\\b", "H D")
-                 .replaceAll("(?i)\\bai\\b", "A I");
+                 .replaceAll("(?i)\\bai\\b", "A I")
+                 .replaceAll("(?i)\\be\\.g\\.?", "for example")
+                 .replaceAll("(?i)\\bi\\.e\\.?", "that is")
+                 .replaceAll("(?i)\\bapprox\\.?", "approximately")
+                 .replaceAll("(?i)\\bgovt\\.?", "government")
+                 .replaceAll("(?i)\\bdept\\.?", "department")
+                 .replaceAll("(?i)\\bkm\\b", "kilometers")
+                 .replaceAll("(?i)\\bkg\\b", "kilograms")
+                 .replaceAll("(?i)(O T P|code|pin|verification)\\s*(?:is|:|-)?\\s*(\\d)(\\d)(\\d)(\\d)(\\d)?(\\d)?", "$1 $2 $3 $4 $5 $6 $7");
 
         return out.replaceAll("\\s+", " ").trim();
     }

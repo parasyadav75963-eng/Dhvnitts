@@ -302,6 +302,7 @@ public class TtsService extends TextToSpeechService {
             int numM = prefs != null ? prefs.getInt("num_pos", 0) : 0;
             int puncM = prefs != null ? prefs.getInt("punc_pos", 0) : 0;
             String normEvv = cleanAndNormalizeText(cs.toString(), numM, puncM);
+            EloquenceBridge.loadPrefs(this);
             EloquenceBridge.streamToCallback(savedKeyEvv, normEvv, ratePct, pitchPct, cb, () -> isStopped);
             cb.done();
             return;

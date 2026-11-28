@@ -124,10 +124,11 @@ public class AnnouncerEngine {
                         int rPct = Math.max(20, Math.min(400, prefs.getInt("speech_rate", 50) * 2));
                         int pPct = Math.max(25, Math.min(200, prefs.getInt("pitch_rate", 50) * 2));
                         String cleanText = PronunciationDictionary.apply(appCtx, text);
+                        EloquenceBridge.loadPrefs(appCtx);
                         byte[] pcm = EloquenceBridge.synthesizePcm(key, cleanText, rPct, pPct);
                         if (pcm != null && pcm.length > 0) {
                             playToneSync(toneIdx);
-                            playPcmSync(pcm, 22050, isCall);
+                            playPcmSync(pcm, EloquenceBridge.getActiveSampleRate(), isCall);
                         }
                         return;
                     }

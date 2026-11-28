@@ -90,8 +90,9 @@ public class VoiceAdapter extends RecyclerView.Adapter<VoiceAdapter.VoiceViewHol
                 Toast.makeText(context, "Playing Eloquence preview...", Toast.LENGTH_SHORT).show();
                 String previewText = VoiceLangHelper.getSampleTextForVoice(voice.getKey().replace(EloquenceBridge.KEY_PREFIX, ""));
                 executorService.execute(() -> {
+                    EloquenceBridge.loadPrefs(context);
                     byte[] pcm = EloquenceBridge.synthesizePcm(voice.getKey(), previewText, 100, 100);
-                    if (pcm != null && pcm.length > 0) PiperAudioPlayer.playAudio(pcm, 22050);
+                    if (pcm != null && pcm.length > 0) PiperAudioPlayer.playAudio(pcm, EloquenceBridge.getActiveSampleRate());
                 });
             } else if (modelFile.exists() && modelFile.length() > 1024 && configFile.exists()) {
                 Toast.makeText(context, "Playing preview...", Toast.LENGTH_SHORT).show();
