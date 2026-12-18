@@ -29,6 +29,15 @@ public class AboutActivity extends AppCompatActivity {
             openUrl("https://api.whatsapp.com/send?phone=916260503286&text=" + Uri.encode(message));
         });
 
+        android.view.View ytBtn = findViewById(R.id.btn_youtube);
+        if (ytBtn != null && ytBtn.getParent() instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vp = (android.view.ViewGroup) ytBtn.getParent();
+            Button btnTut = new Button(this);
+            btnTut.setText("Watch Official Tutorial");
+            btnTut.setContentDescription("Watch Official DhwaniTTS Tutorial");
+            btnTut.setOnClickListener(v -> openUrl("https://youtu.be/pt9vaF64-EY?si=fxSYcQs0OgGwDSHW"));
+            vp.addView(btnTut, vp.indexOfChild(ytBtn));
+        }
         findViewById(R.id.btn_youtube).setOnClickListener(v -> openUrl("https://www.youtube.com/@INTERESTEDTECHNOLOGYFORBLIND"));
         findViewById(R.id.btn_whatsapp_channel).setOnClickListener(v -> openUrl("https://whatsapp.com/channel/0029Va4fpB4GJP8PZEI26y1C"));
         findViewById(R.id.btn_telegram_channel).setOnClickListener(v -> openUrl("https://t.me/interestedtechnologyforblind"));

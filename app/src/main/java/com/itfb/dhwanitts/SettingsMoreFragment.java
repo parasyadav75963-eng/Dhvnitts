@@ -1,53 +1,71 @@
 package com.itfb.dhwanitts;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
+import android.view.*;
+import android.widget.*;
+import androidx.annotation.*;
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
 public class SettingsMoreFragment extends Fragment {
+    private void addHeading(LinearLayout box, String text, float sp, int topPad) {
+        TextView tv = new TextView(requireContext());
+        tv.setText(text); tv.setTextSize(sp); tv.setTypeface(null, Typeface.BOLD);
+        tv.setPadding(8, topPad, 8, 14);
+        ViewCompat.setAccessibilityHeading(tv, true);
+        box.addView(tv);
+    }
+
+    private void addExploreBtn(LinearLayout box, String title, String sub, View.OnClickListener click) {
+        Button b = new Button(requireContext());
+        b.setText(title + "\n" + sub); b.setAllCaps(false);
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setContentDescription(title + ". " + sub);
+        b.setPadding(36, 26, 36, 26);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, 20);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(click);
+        box.addView(b);
+    }
+
     @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.fragment_settings_more, container, false);
+    public View onCreateView(@NonNull LayoutInflater inf, @Nullable ViewGroup c, @Nullable Bundle b) {
+        ScrollView sv = new ScrollView(requireContext());
+        LinearLayout box = new LinearLayout(requireContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(40, 32, 40, 48);
 
-        Button btnAbout = view.findViewById(R.id.btn_about_itfb);
-        Button btnTtsSettings = view.findViewById(R.id.btn_open_tts_settings);
-        Button btnAppSettings = view.findViewById(R.id.btn_app_settings);
+        addHeading(box, "Explore DhwaniTTS", 22f, 4);
+        addHeading(box, "Reading Tools", 16f, 16);
+        addExploreBtn(box, "Dhwani Smart Reader",
+                "Offline Hindi & English OCR, PDF/Docs/EPUB, Bookmarks, Sleep Timer & Multi-Format Export",
+                v -> startActivity(new Intent(requireContext(), SmartReaderHomeActivity.class)));
 
-        // About ITFB स्क्रीन खोलना
-        btnAbout.setOnClickListener(v -> {
-            startActivity(new Intent(getActivity(), AboutActivity.class));
-        });
+        addHeading(box, "Smart Announcers", 16f, 20);
+        addExploreBtn(box, "Smart Time Announcer",
+                "Custom intervals, Volume Channel & Voice settings",
+                v -> AnnouncerDialogs.showTimeAnnouncerDialog(requireContext()));
+        addExploreBtn(box, "Smart Battery & Power Announcer",
+                "Custom %, Slow Charging, Full ETA, Overheating & Channel",
+                v -> AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext()));
+        addExploreBtn(box, "Smart Call Announcer",
+                "Caller Name/Number, Repeat Count & Volume Channel",
+                v -> AnnouncerDialogs.showCallAnnouncerDialog(requireContext()));
+        addExploreBtn(box, "Quiet Hours Settings",
+                "Pause automatic announcements during sleep hours",
+                v -> AnnouncerDialogs.showQuietHoursDialog(requireContext()));
 
-        // App Settings स्क्रीन खोलना
-        btnAppSettings.setOnClickListener(v -> {
-            startActivity(new Intent(getActivity(), SettingsActivity.class));
-        });
+        TextView tip = new TextView(requireContext());
+        tip.setText("Tip: App Settings, Mix Language, Notifications Inbox & About are in the TTS Navigation Menu on Home.");
+        tip.setTextSize(13f); tip.setPadding(8, 16, 8, 8);
+        box.addView(tip);
 
-        // फ़ोन की डिफ़ॉल्ट TTS सेटिंग खोलना
-        btnTtsSettings.setOnClickListener(v -> {
-            Intent intent = new Intent("com.android.settings.TTS_SETTINGS");
-            try {
-                startActivity(intent);
-            } catch (Exception e) {
-                // अगर किसी फ़ोन में यह शॉर्टकट काम न करे, तो एक्सेसिबिलिटी सेटिंग खोलें
-                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-
-        if (view instanceof ViewGroup) {
-            Button btnNotif = new Button(requireContext());
-            int count = NotificationHelper.getInboxArray(requireContext()).length();
-            btnNotif.setText("Notifications & Updates Inbox (" + count + " Available)");
-            btnNotif.setOnClickListener(v -> NotificationHelper.openInboxDialog(requireContext(), null));
-            ((ViewGroup) view).addView(btnNotif, 0);
-        }
-        return view;
+        sv.addView(box);
+        return sv;
     }
 }

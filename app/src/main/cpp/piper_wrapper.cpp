@@ -5,6 +5,7 @@
 #include <fstream>
 #include <sstream>
 #include <mutex>
+#include <cmath>
 #include <sys/stat.h>
 #include <android/log.h>
 #include <onnxruntime_cxx_api.h>
@@ -28,6 +29,8 @@ struct VoiceInstance {
     std::map<std::string, std::vector<int64_t>> phonemeMap;
 };
 static std::map<std::string, VoiceInstance*> voiceCache;
+static VoiceInstance* activeVoice = nullptr;
+static std::map<std::string, std::vector<int64_t>>* curPMap = nullptr;
 
 static int engineSynthMode = 0; // 0=Natural, 1=Sonic, 2=Crisp, 3=Turbo
 Ort::Env* ortEnv = nullptr;
@@ -229,7 +232,7 @@ std::string normalizeCrossLangIpa(const std::string& ipa) {
         {"tʃ", "tʃ"}, {"dʒ", "dʒ"}
     };
     for (const auto& p : rep) {
-        if (!phonemeIdMap.count(p.first)) {
+        if (!(*(curPMap ? curPMap : &phonemeIdMap)).count(p.first)) {
             size_t pos = 0;
             while ((pos = s.find(p.first, pos)) != std::string::npos) {
                 s.replace(pos, p.first.length(), p.second);
@@ -245,13 +248,13 @@ void appendPhonemeIds(const std::string& rawClause, std::vector<int64_t>& ids, i
     std::vector<uint32_t> cps = toCps(ipaClause);
     for (uint32_t cp : cps) {
         std::string s = fromCp(cp);
-        if (phonemeIdMap.count(s)) {
-            for (int64_t id : phonemeIdMap[s]) { ids.push_back(id); ids.push_back(pad); }
+        if ((*(curPMap ? curPMap : &phonemeIdMap)).count(s)) {
+            for (int64_t id : (*(curPMap ? curPMap : &phonemeIdMap))[s]) { ids.push_back(id); ids.push_back(pad); }
         } else {
             std::vector<std::string> fallbacks = getFallbackPhonemes(s);
             for (const std::string& alt : fallbacks) {
-                if (phonemeIdMap.count(alt)) {
-                    for (int64_t id : phonemeIdMap[alt]) { ids.push_back(id); ids.push_back(pad); }
+                if ((*(curPMap ? curPMap : &phonemeIdMap)).count(alt)) {
+                    for (int64_t id : (*(curPMap ? curPMap : &phonemeIdMap))[alt]) { ids.push_back(id); ids.push_back(pad); }
                     break;
                 }
             }
@@ -305,15 +308,16 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeInit(JNIEnv* env, jclass, jstring mPat
     }
 
     std::string reqModel(m);
+    if (activeVoice && activeVoice->modelPath == reqModel && activeVoice->session) {
+        env->ReleaseStringUTFChars(mPath, m); env->ReleaseStringUTFChars(cPath, c); env->ReleaseStringUTFChars(dPath, d);
+        return JNI_TRUE;
+    }
     if (voiceCache.count(reqModel) && voiceCache[reqModel]->session != nullptr) {
         VoiceInstance* vi = voiceCache[reqModel];
-        ortSession = vi->session;
-        currentModelPath = vi->modelPath;
-        currentVoiceLang = vi->voiceLang;
-        modelNoiseScale = vi->noiseScale;
-        modelLengthScale = vi->lengthScale;
-        modelNoiseW = vi->noiseW;
-        phonemeIdMap = vi->phonemeMap;
+        activeVoice = vi; ortSession = vi->session;
+        currentModelPath = vi->modelPath; currentVoiceLang = vi->voiceLang;
+        modelNoiseScale = vi->noiseScale; modelLengthScale = vi->lengthScale; modelNoiseW = vi->noiseW;
+        curPMap = &vi->phonemeMap;
         if (isEspeakInitialized) espeak_SetVoiceByName(currentVoiceLang.c_str());
         env->ReleaseStringUTFChars(mPath, m); env->ReleaseStringUTFChars(cPath, c); env->ReleaseStringUTFChars(dPath, d);
         return JNI_TRUE;
@@ -334,8 +338,10 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeInit(JNIEnv* env, jclass, jstring mPat
         vi->noiseScale = modelNoiseScale;
         vi->lengthScale = modelLengthScale;
         vi->noiseW = modelNoiseW;
-        vi->phonemeMap = phonemeIdMap;
+        vi->phonemeMap = std::move(phonemeIdMap);
         voiceCache[reqModel] = vi;
+        activeVoice = vi;
+        curPMap = &vi->phonemeMap;
         if (isEspeakInitialized) espeak_SetVoiceByName(currentVoiceLang.c_str());
     } catch (...) {
         env->ReleaseStringUTFChars(mPath, m); env->ReleaseStringUTFChars(cPath, c); env->ReleaseStringUTFChars(dPath, d);
@@ -356,15 +362,15 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeSynthesize(JNIEnv* env, jclass, jstrin
     try {
         std::vector<std::string> clauses = phonemizeToClauses(inStr);
         if (clauses.empty()) return env->NewByteArray(0);
-        int64_t bos = phonemeIdMap.count("^") ? phonemeIdMap["^"][0] : 1;
-        int64_t eos = phonemeIdMap.count("$") ? phonemeIdMap["$"][0] : 2;
-        int64_t pad = phonemeIdMap.count("_") ? phonemeIdMap["_"][0] : 0;
+        int64_t bos = (*(curPMap ? curPMap : &phonemeIdMap)).count("^") ? (*(curPMap ? curPMap : &phonemeIdMap))["^"][0] : 1;
+        int64_t eos = (*(curPMap ? curPMap : &phonemeIdMap)).count("$") ? (*(curPMap ? curPMap : &phonemeIdMap))["$"][0] : 2;
+        int64_t pad = (*(curPMap ? curPMap : &phonemeIdMap)).count("_") ? (*(curPMap ? curPMap : &phonemeIdMap))["_"][0] : 0;
 
         std::vector<int64_t> ids = {bos, pad};
         for (size_t cIdx = 0; cIdx < clauses.size(); ++cIdx) {
             appendPhonemeIds(clauses[cIdx], ids, pad);
-            if (cIdx + 1 < clauses.size() && phonemeIdMap.count(" ")) {
-                ids.push_back(phonemeIdMap[" "][0]); ids.push_back(pad);
+            if (cIdx + 1 < clauses.size() && (*(curPMap ? curPMap : &phonemeIdMap)).count(" ")) {
+                ids.push_back((*(curPMap ? curPMap : &phonemeIdMap))[" "][0]); ids.push_back(pad);
             }
         }
         ids.push_back(eos);
@@ -392,28 +398,33 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeSynthesize(JNIEnv* env, jclass, jstrin
         auto out = ortSession->Run(Ort::RunOptions{nullptr}, inNames.data(), inTensors.data(), inTensors.size(), outNames, 1);
         float* fa = out.front().GetTensorMutableData<float>();
         size_t cnt = out.front().GetTensorTypeAndShapeInfo().GetElementCount();
-        jbyteArray res = env->NewByteArray(cnt * 2);
+        if (cnt == 0) return env->NewByteArray(0);
+        size_t st = 0;
+        while (st + 160 < cnt && std::fabs(fa[st]) < 0.006f) st++;
+        st = (st > 48) ? (st - 48) : 0;
+        size_t en = cnt;
+        while (en > st + 160 && std::fabs(fa[en - 1]) < 0.006f) en--;
+        en = (en + 96 < cnt) ? (en + 96) : cnt;
+        size_t outCnt = (en > st) ? (en - st) : cnt;
+        jbyteArray res = env->NewByteArray((jsize)(outCnt * 2));
         jbyte* buf = env->GetByteArrayElements(res, nullptr);
         int16_t* pcm = reinterpret_cast<int16_t*>(buf);
-        size_t validCnt = cnt;
-        while (validCnt > 220 && (fa[validCnt - 1] < 0.008f && fa[validCnt - 1] > -0.008f)) {
-            validCnt--;
-        }
-        if (validCnt + 160 < cnt) validCnt += 160;
-        for (size_t i = 0; i < cnt; i++) {
-            float v = (i < validCnt) ? fa[i] : 0.0f;
-            if (engineSynthMode == 1 && i > 0 && i < validCnt) {
-                v = v + 0.25f * (v - fa[i - 1]);
-            } else if (engineSynthMode == 2 && i > 0 && i < validCnt) {
-                float d = v - fa[i - 1];
-                v = (v * 0.82f) + (d * 0.65f);
-            } else if (engineSynthMode == 3 && i > 0 && i < validCnt) {
-                float d = v - fa[i - 1];
-                v = (v * 0.68f) + (d * 0.95f);
-                v = (v > 0.0f) ? (v / (1.0f + 0.75f * v)) : (v / (1.0f - 0.75f * v));
-            }
-            v = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
-            pcm[i] = (int16_t)(v * 32767.0f);
+        float hpX = 0.0f, hpY = 0.0f, prevC = 0.0f;
+        for (size_t k = 0; k < outCnt; k++) {
+            float raw = fa[st + k];
+            float y = raw - hpX + 0.992f * hpY;
+            hpX = raw; hpY = y;
+            float d = (k > 0) ? (y - prevC) : 0.0f;
+            prevC = y;
+            float v = (engineSynthMode == 1) ? (y + 0.12f * d)
+                    : (engineSynthMode == 2) ? (y * 0.92f + 0.22f * d)
+                    : (engineSynthMode == 3) ? (y * 0.88f + 0.30f * d) : y;
+            if (k < 32) v *= (k / 32.0f);
+            else if (outCnt - 1 - k < 32) v *= ((outCnt - 1 - k) / 32.0f);
+            if (v > 0.85f) v = 0.85f + 0.14f * std::tanh((v - 0.85f) / 0.25f);
+            else if (v < -0.85f) v = -0.85f - 0.14f * std::tanh((-v - 0.85f) / 0.25f);
+            v = v > 0.995f ? 0.995f : (v < -0.995f ? -0.995f : v);
+            pcm[k] = (int16_t)(v * 32767.0f);
         }
         env->ReleaseByteArrayElements(res, buf, 0);
         return res;

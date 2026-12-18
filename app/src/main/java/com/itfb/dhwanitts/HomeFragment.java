@@ -345,28 +345,30 @@ public class HomeFragment extends Fragment {
     }
 
     private void openTtsDrawerMenu() {
+        int nCnt = 0;
+        try { nCnt = NotificationHelper.getInboxArray(requireContext()).length(); } catch (Exception ignored) {}
         String[] items = {
-            "Manage Active Voices (Show/Hide & Mix)",
-            "Smart Time Announcer",
-            "Smart Battery & Power Announcer",
-            "Smart Call Announcer",
-            "Quiet Hours Settings",
+            "Mix Language & Default Voices",
             "Eloquence Audio Quality (kHz)",
-            "Watch Official Tutorial"
+            "App Settings",
+            "System TTS Settings",
+            "Notifications & Updates Inbox (" + nCnt + ")",
+            "About DhwaniTTS & Tutorial"
         };
         new android.app.AlertDialog.Builder(requireContext())
-                .setTitle("TTS Navigation Menu")
-                .setItems(items, (d, which) -> {
-                    if (which == 0) showMixLanguageTogglesDialog();
-                    else if (which == 1) AnnouncerDialogs.showTimeAnnouncerDialog(requireContext(), allDownloadedVoices);
-                    else if (which == 2) AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext(), allDownloadedVoices);
-                    else if (which == 3) AnnouncerDialogs.showCallAnnouncerDialog(requireContext(), allDownloadedVoices);
-                    else if (which == 4) AnnouncerDialogs.showQuietHoursDialog(requireContext());
-                    else if (which == 5) showEloquenceSampleRateDialog();
-                    else if (which == 6) startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://youtu.be/pt9vaF64-EY?si=fxSYcQs0OgGwDSHW")));
-                })
-                .setNegativeButton("Close", null)
-                .show();
+            .setTitle("TTS Navigation Menu")
+            .setItems(items, (d, which) -> {
+                if (which == 0) showMixLanguageTogglesDialog();
+                else if (which == 1) showEloquenceSampleRateDialog();
+                else if (which == 2) startActivity(new android.content.Intent(requireContext(), SettingsActivity.class));
+                else if (which == 3) {
+                    try { startActivity(new android.content.Intent("com.android.settings.TTS_SETTINGS")); }
+                    catch (Exception e) { startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                } else if (which == 4) NotificationHelper.openInboxDialog(requireContext(), null);
+                else if (which == 5) startActivity(new android.content.Intent(requireContext(), AboutActivity.class));
+            })
+            .setNegativeButton("Close", null)
+            .show();
     }
 
     private void showEloquenceSampleRateDialog() {
@@ -406,25 +408,58 @@ public class HomeFragment extends Fragment {
 
     private void showMixLanguageTogglesDialog() {
         if (allDownloadedVoices.isEmpty()) { Toast.makeText(getContext(), "No voices found!", Toast.LENGTH_SHORT).show(); return; }
-        android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
-        android.widget.LinearLayout list = new android.widget.LinearLayout(requireContext());
-        list.setOrientation(android.widget.LinearLayout.VERTICAL);
-        list.setPadding(48, 24, 48, 24);
+        android.content.Context ctx = requireContext();
+        java.util.Map<String, java.util.List<VoiceModel>> byL = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> lNames = new java.util.LinkedHashMap<>();
         for (VoiceModel vm : allDownloadedVoices) {
-            final String vKey = vm.getKey();
-            Switch sw = new Switch(requireContext());
-            sw.setText(vm.getLanguageName() + " - " + vm.getVoiceName());
-            sw.setTextSize(15f);
-            sw.setPadding(0, 14, 0, 14);
-            sw.setChecked(EloquenceBridge.isVoiceEnabled(requireContext(), vKey));
-            sw.setOnCheckedChangeListener((b, isChecked) -> EloquenceBridge.setVoiceEnabled(requireContext(), vKey, isChecked));
-            list.addView(sw);
+            String k = vm.getKey();
+            if (EloquenceBridge.isDeprecatedHindiEloquence(k)) continue;
+            String cl = k.startsWith("evv__") ? k.substring(5) : k;
+            String[] ps = cl.toLowerCase(java.util.Locale.ROOT).split("[-_]");
+            String iso = (ps.length > 0 && ps[0].length() >= 2) ? ps[0].substring(0, 2) : "en";
+            if (!byL.containsKey(iso)) { byL.put(iso, new java.util.ArrayList<>()); lNames.put(iso, vm.getLanguageName()); }
+            byL.get(iso).add(vm);
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(ctx);
+        android.widget.LinearLayout list = new android.widget.LinearLayout(ctx);
+        list.setOrientation(android.widget.LinearLayout.VERTICAL); list.setPadding(48, 24, 48, 24);
+        java.util.Map<String, Switch> swM = new java.util.LinkedHashMap<>();
+        java.util.Map<String, android.widget.Spinner> spM = new java.util.LinkedHashMap<>();
+        java.util.Map<String, java.util.List<String>> kM = new java.util.LinkedHashMap<>();
+        for (String iso : byL.keySet()) {
+            String ln = lNames.get(iso);
+            Switch sw = new Switch(ctx);
+            sw.setText(ln + " (" + iso.toUpperCase(java.util.Locale.ROOT) + ") - Auto-Mix");
+            sw.setContentDescription("Auto mix toggle for " + ln);
+            sw.setTextSize(15f); sw.setPadding(0, 18, 0, 6);
+            sw.setChecked(EloquenceBridge.isLangMixEnabled(ctx, iso));
+            list.addView(sw); swM.put(iso, sw);
+            java.util.List<String> ns = new java.util.ArrayList<>(), ks = new java.util.ArrayList<>();
+            ns.add("Auto (Default)"); ks.add("");
+            String saved = EloquenceBridge.getDefaultVoiceForLang(ctx, iso); int sel = 0;
+            for (VoiceModel vm : byL.get(iso)) {
+                ks.add(vm.getKey()); ns.add(vm.getVoiceName());
+                if (vm.getKey().equals(saved)) sel = ks.size() - 1;
+            }
+            android.widget.Spinner sp = new android.widget.Spinner(ctx);
+            sp.setContentDescription("Default voice for " + ln);
+            android.widget.ArrayAdapter<String> ad = new android.widget.ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, ns);
+            ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            sp.setAdapter(ad); sp.setSelection(sel, false);
+            list.addView(sp); spM.put(iso, sp); kM.put(iso, ks);
         }
         sv.addView(list);
-        new android.app.AlertDialog.Builder(requireContext())
-                .setTitle("Manage Active Voices")
-                .setView(sv)
-                .setPositiveButton("Done", (d, w) -> refreshAllData())
-                .show();
+        new android.app.AlertDialog.Builder(ctx).setTitle("Mix Language & Default Voices").setView(sv)
+            .setPositiveButton("Save", (d, w) -> {
+                for (String iso : byL.keySet()) {
+                    EloquenceBridge.setLangMixEnabled(ctx, iso, swM.get(iso).isChecked());
+                    int pos = spM.get(iso).getSelectedItemPosition();
+                    String ch = (pos >= 0 && pos < kM.get(iso).size()) ? kM.get(iso).get(pos) : "";
+                    EloquenceBridge.setDefaultVoiceForLang(ctx, iso, ch);
+                    if (!ch.isEmpty()) EloquenceBridge.setVoiceEnabled(ctx, ch, true);
+                }
+                refreshAllData();
+                Toast.makeText(ctx, "Mix Language & Default Voices Saved!", Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("Cancel", null).show();
     }
 }

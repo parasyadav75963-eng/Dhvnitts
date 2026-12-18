@@ -84,6 +84,8 @@ storeFile file("dhwani.keystore")
 }
 
 dependencies {
+    implementation 'com.google.mlkit:text-recognition:16.0.0'
+    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.0'
     implementation 'com.google.firebase:firebase-messaging:24.0.0'
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'

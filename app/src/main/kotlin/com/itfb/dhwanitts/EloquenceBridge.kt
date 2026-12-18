@@ -49,12 +49,15 @@ object EloquenceBridge {
     @JvmStatic
     fun setPreferredSampleRate(hz: Int) {
         val validHz = Eci.nearestSampleRate(hz)
+        if (validHz == preferredSampleRateHz && activeEngine?.sampleRateHz == validHz) return
         preferredSampleRateHz = validHz
         synchronized(lock) {
             activeEngine?.let { eng ->
-                eng.setSampleRate(validHz)
-                eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
-            eng.setAbbreviations(true)
+                if (eng.sampleRateHz != validHz) {
+                    eng.setSampleRate(validHz)
+                    eng.setUpsampleMethod(Eci.UPSAMPLE_SINC)
+                    eng.setAbbreviations(true)
+                }
             }
         }
     }
@@ -67,22 +70,7 @@ object EloquenceBridge {
         val list = ArrayList<VoiceModel>()
         val presets = Eci.PRESET_NAMES
 
-        for (i in presets.indices) {
-            list.add(
-                VoiceModel(
-                    "${KEY_PREFIX}hi_IN__$i",
-                    "Hindi",
-                    "India",
-                    "${presets[i]} [ITFB Eloquence]",
-                    "built-in",
-                    "builtin://evv/hi_IN/$i",
-                    "builtin://evv/hi_IN/$i",
-                    "Built-in",
-                    true,
-                    MODE_ELOQUENCE
-                )
-            )
-        }
+
 
         for (lang in Eci.LANGUAGES) {
             val langName = when (lang.iso2Language) {
@@ -191,9 +179,9 @@ object EloquenceBridge {
         var i = 0
         while (i + 1 < length) {
             val sample = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toInt()
-            var v = sample * 1.30f
-            if (v > 25000f) v = 25000f + (tanh(((v - 25000f) / 10000f).toDouble()).toFloat() * 7200f)
-            else if (v < -25000f) v = -25000f - (tanh(((-v - 25000f) / 10000f).toDouble()).toFloat() * 7200f)
+            var v = sample * 1.18f
+            if (v > 24000f) v = 24000f + (tanh(((v - 24000f) / 9000f).toDouble()).toFloat() * 7500f)
+            else if (v < -24000f) v = -24000f - (tanh(((-v - 24000f) / 9000f).toDouble()).toFloat() * 7500f)
             val clamped = v.roundToInt().coerceIn(-32760, 32760)
             buf[i] = (clamped and 0xFF).toByte()
             buf[i + 1] = ((clamped shr 8) and 0xFF).toByte()
@@ -215,6 +203,62 @@ object EloquenceBridge {
     }
 
     @JvmStatic
+    fun isDeprecatedHindiEloquence(key: String?): Boolean =
+        !key.isNullOrEmpty() && key.startsWith("${KEY_PREFIX}hi_")
+
+    @JvmStatic
+    fun isLangMixEnabled(ctx: Context?, iso2: String?): Boolean {
+        if (ctx == null || iso2.isNullOrEmpty()) return true
+        return ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).getBoolean("mix_lang_enabled_${iso2.lowercase()}", true)
+    }
+
+    @JvmStatic
+    fun setLangMixEnabled(ctx: Context?, iso2: String?, enabled: Boolean) {
+        if (ctx == null || iso2.isNullOrEmpty()) return
+        ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).edit().putBoolean("mix_lang_enabled_${iso2.lowercase()}", enabled).apply()
+    }
+
+    @JvmStatic
+    fun getDefaultVoiceForLang(ctx: Context?, iso2: String?): String {
+        if (ctx == null || iso2.isNullOrEmpty()) return ""
+        return ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).getString("lang_default_voice_${iso2.lowercase()}", "") ?: ""
+    }
+
+    @JvmStatic
+    fun setDefaultVoiceForLang(ctx: Context?, iso2: String?, voiceKey: String?) {
+        if (ctx == null || iso2.isNullOrEmpty()) return
+        ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE).edit().putString("lang_default_voice_${iso2.lowercase()}", voiceKey ?: "").apply()
+    }
+
+    @JvmStatic
+    fun streamSegmentToCallback(
+        voiceKey: String, text: String, ratePercent: Int, pitchPercent: Int,
+        cb: SynthesisCallback, isStopped: () -> Boolean
+    ): Boolean {
+        val processed = prepareText(text)
+        if (processed.isEmpty()) return false
+        synchronized(lock) {
+            val eng = ensureEngineLocked(parseLangCode(voiceKey), parsePresetIndex(voiceKey)) ?: return false
+            eng.setRatePercent(ratePercent.coerceIn(20, 400))
+            eng.setPitchPercent(pitchPercent.coerceIn(25, 200))
+            eng.setVolume(100)
+            if (!eng.speak(processed, isStopped)) return false
+            val maxB = cb.maxBufferSize.let { if (it > 0) it.coerceAtMost(2048) else 1024 }
+            val buf = ByteArray(maxB)
+            var wroteAny = false
+            while (!isStopped()) {
+                val n = eng.read(buf, EvvEngine.READ_TIMEOUT_MS)
+                if (n <= 0) break
+                enhanceCleanLoudness(buf, n)
+                cb.audioAvailable(buf, 0, n)
+                wroteAny = true
+            }
+            if (isStopped()) eng.stop()
+            return wroteAny
+        }
+    }
+
+    @JvmStatic
     fun expandEmojisAndPunctuation(input: String, puncMode: Int): String {
         if (input.isEmpty()) return ""
         val sb = StringBuilder(input.length + 32)
@@ -223,11 +267,10 @@ object EloquenceBridge {
             val cp = input.codePointAt(i)
             val cc = Character.charCount(cp)
             i += cc
-            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D) continue
-            val isEmoji = cp >= 0x1F000 || (cp in 0x2600..0x27BF) || (cp in 0x2300..0x23FF) || (cp in 0x2B00..0x2BFF)
-            if (isEmoji) {
-                val nm = try { Character.getName(cp) } catch (_: Throwable) { null }
-                if (!nm.isNullOrEmpty()) sb.append(' ').append(nm.lowercase().replace('_', ' ')).append(' ')
+            if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || (cp in 0x1F3FB..0x1F3FF)) continue
+            if (EmojiDictionary.isEmojiCodePoint(cp)) {
+                val nm = EmojiDictionary.getNaturalName(cp, false)
+                if (!nm.isNullOrEmpty()) sb.append(' ').append(nm).append(' ')
                 continue
             }
             if (cc == 1) {

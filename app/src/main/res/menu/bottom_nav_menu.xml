@@ -8,5 +8,5 @@
         android:title="Voice Library" />
     <item
         android:id="@+id/nav_settings"
-        android:title="Settings" />
+        android:title="Explore" />
 </menu>

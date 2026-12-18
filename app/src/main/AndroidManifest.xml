@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+        <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:allowBackup="true"
         android:label="@string/app_name"
@@ -87,5 +89,39 @@
             android:name=".AnnouncerService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+    
+        <provider
+            android:name=".ReaderFileProvider"
+            android:authorities="${applicationId}.readerprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/reader_file_paths" />
+        </provider>
+        <activity
+            android:name=".SmartReaderHomeActivity"
+            android:exported="true"
+            android:label="Dhwani Smart Reader" />
+        <activity
+            android:name=".SmartReaderActivity"
+            android:exported="true"
+            android:label="Dhwani Smart Reader">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

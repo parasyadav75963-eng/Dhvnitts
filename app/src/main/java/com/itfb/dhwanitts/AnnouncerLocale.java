@@ -125,4 +125,31 @@ public class AnnouncerLocale {
             default: return (connected ? "Charger connected. " : "Charger disconnected. ") + "Battery is " + pct + " percent.";
         }
     }
+
+    public static String formatSlowCharging(String voiceKey) {
+        if ("hi".equals(getLang(voiceKey)))
+            return "चार्जिंग धीमी हो रही है, कृपया चार्जर या केबल जांचें।";
+        return "Slow charging detected. Please check your charger or cable.";
+    }
+
+    public static String formatChargeEta(String voiceKey, int totalMins) {
+        if (totalMins <= 0) return "";
+        int h = totalMins / 60, m = totalMins % 60;
+        if ("hi".equals(getLang(voiceKey))) {
+            if (h > 0 && m > 0) return "लगभग " + h + " घंटे " + m + " मिनट में बैटरी फुल चार्ज हो जाएगी।";
+            if (h > 0) return "लगभग " + h + " घंटे में बैटरी फुल चार्ज हो जाएगी।";
+            return "लगभग " + m + " मिनट में बैटरी फुल चार्ज हो जाएगी।";
+        }
+        String hs = h + (h == 1 ? " hour" : " hours");
+        String ms = m + (m == 1 ? " minute" : " minutes");
+        if (h > 0 && m > 0) return "About " + hs + " " + ms + " until full charge.";
+        if (h > 0) return "About " + hs + " until full charge.";
+        return "About " + ms + " until full charge.";
+    }
+
+    public static String formatOverheating(String voiceKey, int tempC) {
+        if ("hi".equals(getLang(voiceKey)))
+            return "चेतावनी, बैटरी बहुत गरम हो रही है" + (tempC > 0 ? ", तापमान " + tempC + " डिग्री सेल्सियस है।" : "।") + " कृपया फ़ोन को ठंडा होने दें।";
+        return "Warning, battery is overheating" + (tempC > 0 ? ", temperature is " + tempC + " degrees Celsius." : ".") + " Please let the phone cool down.";
+    }
 }
