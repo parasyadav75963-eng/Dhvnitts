@@ -1,5 +1,11 @@
 package com.itfb.dhwanitts;
 
+import java.util.Set;
+import java.util.List;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.io.File;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -49,13 +55,13 @@ public class SettingsMoreFragment extends Fragment {
         addHeading(box, "Smart Announcers", 16f, 20);
         addExploreBtn(box, "Smart Time Announcer",
                 "Custom intervals, Volume Channel & Voice settings",
-                v -> AnnouncerDialogs.showTimeAnnouncerDialog(requireContext()));
+                v -> AnnouncerDialogs.showTimeAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
         addExploreBtn(box, "Smart Battery & Power Announcer",
                 "Custom %, Slow Charging, Full ETA, Overheating & Channel",
-                v -> AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext()));
+                v -> AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
         addExploreBtn(box, "Smart Call Announcer",
                 "Caller Name/Number, Repeat Count & Volume Channel",
-                v -> AnnouncerDialogs.showCallAnnouncerDialog(requireContext()));
+                v -> AnnouncerDialogs.showCallAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
         addExploreBtn(box, "Quiet Hours Settings",
                 "Pause automatic announcements during sleep hours",
                 v -> AnnouncerDialogs.showQuietHoursDialog(requireContext()));
@@ -67,5 +73,59 @@ public class SettingsMoreFragment extends Fragment {
 
         sv.addView(box);
         return sv;
+    }
+
+    private static List<VoiceModel> loadInstalledVoices(Context ctx) {
+        List<VoiceModel> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        File voicesDir = new File(ctx.getFilesDir(), "voices");
+        if (voicesDir.exists() && voicesDir.isDirectory()) {
+            try {
+                List<VoiceModel> extras = VoiceLangHelper.getExtraIndianVoices(voicesDir);
+                if (extras != null) {
+                    for (VoiceModel ex : extras) {
+                        if (ex != null && ex.isDownloaded() && ex.getKey() != null && seen.add(ex.getKey())) {
+                            out.add(ex);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            File[] files = voicesDir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile() || !f.getName().endsWith(".onnx")) continue;
+                    String mPath = f.getAbsolutePath();
+                    String cPath = mPath + ".json";
+                    if (!new File(cPath).exists()) continue;
+                    String rawKey = f.getName().substring(0, f.getName().length() - 5);
+                    if (!seen.add(rawKey)) continue;
+                    String[] parts = rawKey.split("-");
+                    String c = parts.length > 0 ? parts[0].toLowerCase() : "";
+                    String langName;
+                    if (c.startsWith("hi")) langName = "Hindi";
+                    else if (c.startsWith("en")) langName = "English";
+                    else if (c.startsWith("bn")) langName = "Bengali";
+                    else if (c.startsWith("mr")) langName = "Marathi";
+                    else if (c.startsWith("gu")) langName = "Gujarati";
+                    else if (c.startsWith("ta")) langName = "Tamil";
+                    else if (c.startsWith("te")) langName = "Telugu";
+                    else if (c.startsWith("kn")) langName = "Kannada";
+                    else if (c.startsWith("ml")) langName = "Malayalam";
+                    else if (c.startsWith("pa")) langName = "Punjabi";
+                    else if (c.startsWith("or")) langName = "Odia";
+                    else if (c.startsWith("ur")) langName = "Urdu";
+                    else if (c.startsWith("ne")) langName = "Nepali";
+                    else if (c.startsWith("as")) langName = "Assamese";
+                    else if (c.startsWith("sa")) langName = "Sanskrit";
+                    else langName = parts.length > 0 ? parts[0].toUpperCase() : "Voice";
+                    String vName = parts.length > 1 ? parts[1] : rawKey;
+                    String quality = parts.length > 2 ? parts[2] : "";
+                    String display = quality.isEmpty() ? vName : (vName + " (" + quality + ")");
+                    out.add(new VoiceModel(rawKey, langName, "", display, quality, mPath, cPath, "", true));
+                }
+            }
+        }
+        try { VoiceLangHelper.sortVoicesIndianFirst(out); } catch (Throwable ignored) {}
+        return out;
     }
 }

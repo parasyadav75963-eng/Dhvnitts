@@ -208,7 +208,14 @@ public class AnnouncerService extends Service {
                 if (!p.getBoolean("bat_ann_enabled", false) || !p.getBoolean("bat_ann_charger", true) || isQuietHours(p) || isBlockedBySilent(p, "bat_ann_silent")) return;
                 String vk = resolveVoiceKey(ctx, p, "bat_ann_voice");
                 int tn = p.getInt("bat_ann_tone", 1), ch = p.getInt("bat_ann_channel", 0);
-                AnnouncerEngine.announce(ctx, AnnouncerLocale.formatCharger(vk, conn), vk, tn, ch);
+                int curPct = -1;
+                Intent bs = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                if (bs != null) {
+                    int lv = bs.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                    int sc = bs.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                    if (lv >= 0 && sc > 0) curPct = (lv * 100) / sc;
+                }
+                AnnouncerEngine.announce(ctx, AnnouncerLocale.formatCharger(vk, conn, curPct), vk, tn, ch);
                 if (conn && (p.getBoolean("bat_ann_slow_chg", false) || p.getBoolean("bat_ann_eta", false))) {
                     if (chargeCheckRunnable != null) handler.removeCallbacks(chargeCheckRunnable);
                     chargeCheckRunnable = () -> {
