@@ -559,7 +559,7 @@ public class SmartReaderActivity extends AppCompatActivity {
         Button bClip = new Button(this);
         bClip.setText("Paste from Clipboard"); bClip.setAllCaps(false);
         bClip.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
                 CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
                 if (cs != null) etBody.setText(cs.toString());

@@ -109,6 +109,7 @@ public class AnnouncerLocale {
         }
     }
 
+    public static String formatCharger(String voiceKey, boolean connected) { return formatCharger(voiceKey, connected, -1); }
     public static String formatCharger(String voiceKey, boolean connected, int pct) {
         switch (getLang(voiceKey)) {
             case "hi": return (connected ? "चार्जर जुड़ गया है। " : "चार्जर हटा दिया गया है। ") + "बैटरी " + pct + " प्रतिशत है।";
