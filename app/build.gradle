@@ -28,39 +28,24 @@ android {
     }
 
     signingConfigs {
-        permanentSign {
-            storeFile file("dhwanitts-Permanent.jks")
-            storePassword "dhwani123"
-            keyAlias "dhwanitts_key"
-            keyPassword "dhwani123"
-        }
-    }
-    signingConfigs {
-        debug {
-            storeFile file("dhwani.keystore")
-            storePassword "dhwani123"
-            keyAlias "dhwani"
-            keyPassword "dhwani123"
-        }
         release {
-storeFile file("dhwani.keystore")
-            storePassword "dhwani123"
-            keyAlias "dhwani"
-            keyPassword "dhwani123"
-        }
-    }
-        signingConfigs {
-        release {
-            storeFile file("dhwani-release.jks")
-            storePassword System.getenv("KEYSTORE_PASSWORD")
-            keyAlias System.getenv("KEY_ALIAS")
-            keyPassword System.getenv("KEY_PASSWORD")
+            def perm = file("dhwanitts-Permanent.jks")
+            if (perm.exists()) {
+                storeFile perm
+                storePassword System.getenv("PERM_STORE_PASSWORD") ?: "dhwani123"
+                keyAlias System.getenv("PERM_KEY_ALIAS") ?: "dhwanitts_key"
+                keyPassword System.getenv("PERM_KEY_PASSWORD") ?: "dhwani123"
+            } else {
+                storeFile file("dhwani-release.jks")
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            signingConfig signingConfigs.permanentSign
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

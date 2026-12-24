@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -182,20 +181,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void requestBatteryExemption() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                    intent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                } catch (Exception e) {
-                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                }
-            } else {
-                Toast.makeText(this, "Background running is already enabled!", Toast.LENGTH_SHORT).show();
-            }
-        }
+        DisclosureHelper.openBatterySettings(this);
     }
 
     public static void checkForGitHubUpdate(Context ctx) {
@@ -319,11 +305,16 @@ public class SettingsActivity extends AppCompatActivity {
     private static void installApkFile(Context ctx, File apkFile) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
-                Toast.makeText(ctx, "Please allow 'Install unknown apps' for DhwaniTTS first.", Toast.LENGTH_LONG).show();
-                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
-                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                pendingApkFile = apkFile;
-                ctx.startActivity(permIntent);
+                DisclosureHelper.show(ctx, "Install Unknown Apps Permission",
+                    "To install the downloaded DhwaniTTS update directly from GitHub, Android requires permission to install apps from this source. No other files are installed.\n\nOpen Install Unknown Apps settings?",
+                    "Yes, Open Settings", () -> {
+                        try {
+                            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                            permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            pendingApkFile = apkFile;
+                            ctx.startActivity(permIntent);
+                        } catch (Exception ex) { Toast.makeText(ctx, "Cannot open settings", Toast.LENGTH_SHORT).show(); }
+                    });
                 return;
             }
             Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);

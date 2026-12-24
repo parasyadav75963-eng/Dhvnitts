@@ -46,10 +46,10 @@ public class DhwaniMessagingService extends FirebaseMessagingService {
                 .putString("last_notif_id", id)
                 .putBoolean("notif_unread_" + id, true)
                 .apply();
-        showSoftNotification(title, body, link);
+        showSoftNotification(id, title, body, link);
     }
 
-    private void showSoftNotification(String title, String body, String link) {
+    private void showSoftNotification(String id, String title, String body, String link) {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             Uri soundUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.dhwani_soft_notif);
@@ -68,6 +68,7 @@ public class DhwaniMessagingService extends FirebaseMessagingService {
 
             Intent intent = new Intent(this, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            intent.putExtra("notif_id", id);
             intent.putExtra("notif_title", title);
             intent.putExtra("notif_full", body);
             intent.putExtra("notif_link", link);

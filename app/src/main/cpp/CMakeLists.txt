@@ -64,6 +64,7 @@ set_target_properties(onnxruntime PROPERTIES
 )
 
 add_library(piper_wrapper SHARED piper_wrapper.cpp)
+target_link_options(piper_wrapper PRIVATE "-Wl,-z,max-page-size=16384")
 
 target_include_directories(piper_wrapper PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include

@@ -57,7 +57,6 @@ public class VoiceLibraryFragment extends Fragment {
         recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         adapter = new VoiceAdapter(voiceList);
         recyclerView.setItemAnimator(null);
-        recyclerView.setItemAnimator(null);
         recyclerView.setAdapter(adapter);
 
         if (view instanceof ViewGroup) {

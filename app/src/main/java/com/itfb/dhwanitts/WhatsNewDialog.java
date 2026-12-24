@@ -79,7 +79,7 @@ public class WhatsNewDialog {
         addItem(ctx, box, "Watch Official Tutorial is now directly available inside the About DhwaniTTS screen.");
 
         addHeading(ctx, box, "3. Upgraded Smart Announcers");
-        addItem(ctx, box, "Added Volume Channel dropdown (Accessibility, Media, Notification, Ring, Alarm) in Time, Battery, and Call Announcers.");
+        addItem(ctx, box, "Added Volume Channel dropdown (Media, Alarm, Ringtone) in Time, Battery, and Call Announcers.");
         addItem(ctx, box, "Added custom minute interval and custom battery percentage input fields for personalized announcements.");
         addItem(ctx, box, "Added Smart Charging Alerts with independent toggles for Slow Charging, Full Charge ETA, and Overheating warnings.");
         addItem(ctx, box, "Improved background service stability with zero memory leaks and automatic fallback voice protection.");

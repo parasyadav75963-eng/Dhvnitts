@@ -29,7 +29,6 @@ public class TtsService extends TextToSpeechService {
         prefs = getSharedPreferences("DhwaniTTS_Prefs", MODE_PRIVATE);
         priEng = new PiperEngine();
         secEng = new PiperEngine();
-        NotificationHelper.checkInBackground(this);
         try { AnnouncerService.sync(this); } catch (Exception ignored) {}
     }
 
@@ -143,7 +142,7 @@ public class TtsService extends TextToSpeechService {
     @Override public int onIsValidVoiceName(String n) {
         if (TextUtils.isEmpty(n) || EloquenceBridge.isDeprecatedHindiEloquence(n)) return TextToSpeech.ERROR;
         if (EloquenceBridge.isEloquenceKey(n)) return TextToSpeech.SUCCESS;
-        return !resolveModelPath(n).isEmpty() ? TextToSpeech.SUCCESS : TextToSpeech.SUCCESS;
+        return !resolveModelPath(n).isEmpty() ? TextToSpeech.SUCCESS : TextToSpeech.ERROR;
     }
 
     @Override public int onLoadVoice(String n) { return onIsValidVoiceName(n); }
@@ -200,7 +199,6 @@ public class TtsService extends TextToSpeechService {
 
     @Override protected void onSynthesizeText(SynthesisRequest req, SynthesisCallback cb) {
         isStopped = false;
-        NotificationHelper.checkInBackground(this);
         CharSequence cs = req.getCharSequenceText();
         if (TextUtils.isEmpty(cs)) { cb.start(22050, AudioFormat.ENCODING_PCM_16BIT, 1); cb.done(); return; }
 

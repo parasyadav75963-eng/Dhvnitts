@@ -170,6 +170,9 @@ public class NotificationHelper {
     }
 
     public static void showFullDetailDialog(Context ctx, String title, String fullMsg, String link) {
+        showFullDetailDialog(ctx, null, title, fullMsg, link);
+    }
+    public static void showFullDetailDialog(Context ctx, String id, String title, String fullMsg, String link) {
         AlertDialog.Builder builder = new AlertDialog.Builder(ctx)
                 .setTitle(title)
                 .setMessage(fullMsg)
@@ -185,23 +188,22 @@ public class NotificationHelper {
         }
         AlertDialog dlg = builder.create();
         dlg.setOnDismissListener(d -> {
-            // Auto-clear top matching notification once read
-            JSONArray cur = getInboxArray(ctx);
-            if (cur.length() > 0) {
-                JSONObject first = cur.optJSONObject(0);
-                if (first != null && title.equals(first.optString("title"))) {
-                    deleteById(ctx, first.optString("id"));
-                }
+            if (id != null && !id.isEmpty()) { deleteById(ctx, id); return; }
+            JSONArray c = getInboxArray(ctx);
+            for (int i = 0; i < c.length(); i++) {
+                JSONObject o = c.optJSONObject(i);
+                if (o != null && title.equals(o.optString("title")) && fullMsg.equals(o.optString("full_msg"))) { deleteById(ctx, o.optString("id")); break; }
             }
         });
         dlg.show();
     }
 
-    public static void requestPermissionIfNeeded(Activity activity) {
-        if (Build.VERSION.SDK_INT >= 33 && activity != null) {
-            if (activity.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
-                activity.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 101);
-            }
+    public static void requestPermissionIfNeeded(Activity a) {
+        if (Build.VERSION.SDK_INT >= 33 && a != null && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0) {
+            SharedPreferences sp = a.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE);
+            if (sp.getBoolean("notif_perm_prompted", false)) return;
+            sp.edit().putBoolean("notif_perm_prompted", true).apply();
+            DisclosureHelper.show(a, "Allow Notifications", "Allow DhwaniTTS to send app updates, voice alerts, and announcer status notifications.\n\nAllow notifications?", "Yes, Allow", () -> a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 101));
         }
     }
 

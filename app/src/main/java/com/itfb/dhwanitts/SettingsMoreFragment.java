@@ -125,6 +125,11 @@ public class SettingsMoreFragment extends Fragment {
                 }
             }
         }
+        try {
+            for (VoiceModel evv : EloquenceBridge.getBuiltInVoices()) {
+                if (evv != null && evv.getKey() != null && !EloquenceBridge.isDeprecatedHindiEloquence(evv.getKey()) && seen.add(evv.getKey())) out.add(evv);
+            }
+        } catch (Throwable ignored) {}
         try { VoiceLangHelper.sortVoicesIndianFirst(out); } catch (Throwable ignored) {}
         return out;
     }

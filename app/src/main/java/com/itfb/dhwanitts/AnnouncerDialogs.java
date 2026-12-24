@@ -1,21 +1,11 @@
 package com.itfb.dhwanitts;
 
-import android.Manifest;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
-import android.os.PowerManager;
-import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
 import android.widget.*;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import java.util.*;
 
 public class AnnouncerDialogs {
@@ -55,29 +45,12 @@ public class AnnouncerDialogs {
         return fb;
     }
     private static void addBatteryPermBtn(Context ctx, LinearLayout box) {
-        addInfo(ctx, box, "Background Permission: Allow DhwaniTTS to ignore battery restrictions so announcements work reliably.");
-        Button btn = new Button(ctx);
-        btn.setText("Allow Background Running (Battery Permission)");
-        btn.setOnClickListener(v -> {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-                if (pm != null && !pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) {
-                    try { ctx.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.getPackageName()))); }
-                    catch (Exception e) { ctx.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
-                } else {
-                    Toast.makeText(ctx, "Background running permission is already granted!", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-        box.addView(btn);
+        addInfo(ctx, box, "Background Setting: Keep DhwaniTTS unrestricted so announcements work reliably.");
+        Button btn = new Button(ctx); btn.setText("Open Battery Optimization Settings");
+        btn.setOnClickListener(v -> DisclosureHelper.openBatterySettings(ctx)); box.addView(btn);
     }
     public static void requestCallPermissions(Context ctx) {
-        if (!(ctx instanceof Activity)) return;
-        String[] perms = {Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS};
-        List<String> needed = new ArrayList<>();
-        for (String p : perms) if (ContextCompat.checkSelfPermission(ctx, p) != PackageManager.PERMISSION_GRANTED) needed.add(p);
-        if (!needed.isEmpty()) ActivityCompat.requestPermissions((Activity) ctx, needed.toArray(new String[0]), 202);
-        else Toast.makeText(ctx, "Phone & Contacts permissions already granted!", Toast.LENGTH_SHORT).show();
+        DisclosureHelper.openCallNotificationAccess(ctx);
     }
     private static void attachLangVoicePickers(Context ctx, LinearLayout box, List<VoiceModel> allVoices, String savedKey, Spinner[] outSp, List<VoiceModel> outList) {
         LinkedHashSet<String> langSet = new LinkedHashSet<>();
@@ -214,7 +187,7 @@ public class AnnouncerDialogs {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(42, 24, 42, 24);
-        Switch swEn = addToggle(ctx, box, "Enable Smart Call Announcer", "Detect incoming calls and announce caller name/number.", p.getBoolean("call_ann_enabled", true));
+        Switch swEn = addToggle(ctx, box, "Enable Smart Call Announcer", "Detect incoming calls and announce caller name/number.", p.getBoolean("call_ann_enabled", false));
         Switch swSil = addToggle(ctx, box, "Respect Silent & Vibrate Mode", "Do not announce calls on Silent or Vibrate.", p.getBoolean("call_ann_silent", true));
         String[] fmts = {"Name & Number", "Name Only", "Number Only"};
         Spinner spFmt = addDropdown(ctx, box, "Call Announce Style:", fmts, p.getInt("call_ann_format", 0));
@@ -223,7 +196,7 @@ public class AnnouncerDialogs {
         Spinner spCh = addDropdown(ctx, box, "Volume Channel (Stream):", AnnouncerEngine.VOLUME_CHANNELS, p.getInt("call_ann_channel", 2));
         Spinner[] spVH = new Spinner[1]; List<VoiceModel> fList = new ArrayList<>();
         attachLangVoicePickers(ctx, box, voices, p.getString("call_ann_voice", ""), spVH, fList);
-        Button btnPerm = new Button(ctx); btnPerm.setText("Grant Phone & Contacts Permissions");
+        Button btnPerm = new Button(ctx); btnPerm.setText("Enable Call Notification Access");
         btnPerm.setOnClickListener(v -> requestCallPermissions(ctx)); box.addView(btnPerm);
         Button btnTest = new Button(ctx); btnTest.setText("Test Call Announcement");
         btnTest.setOnClickListener(v -> {
@@ -241,7 +214,7 @@ public class AnnouncerDialogs {
                 p.edit().putBoolean("call_ann_enabled", swEn.isChecked()).putBoolean("call_ann_silent", swSil.isChecked())
                     .putInt("call_ann_format", spFmt.getSelectedItemPosition()).putInt("call_ann_repeat", spRep.getSelectedItemPosition())
                     .putInt("call_ann_channel", spCh.getSelectedItemPosition()).putString("call_ann_voice", vKey).apply();
-                if (swEn.isChecked()) requestCallPermissions(ctx);
+                if (swEn.isChecked() && !CallNotificationListener.isEnabled(ctx)) requestCallPermissions(ctx);
                 AnnouncerService.sync(ctx);
                 Toast.makeText(ctx, "Smart Call Announcer Saved!", Toast.LENGTH_SHORT).show();
             }).setNegativeButton("Cancel", null).show();

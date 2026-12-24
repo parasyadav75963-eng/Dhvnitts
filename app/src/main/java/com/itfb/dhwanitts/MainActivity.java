@@ -93,11 +93,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleNotificationIntent(Intent intent) {
         if (intent != null && intent.hasExtra("notif_full")) {
+            String id = intent.getStringExtra("notif_id");
             String title = intent.getStringExtra("notif_title");
             String full = intent.getStringExtra("notif_full");
             String link = intent.getStringExtra("notif_link");
             intent.removeExtra("notif_full");
-            NotificationHelper.showFullDetailDialog(this,
+            NotificationHelper.showFullDetailDialog(this, id,
                     title != null ? title : "Dhwani TTS Alert",
                     full != null ? full : "",
                     link != null ? link : "");

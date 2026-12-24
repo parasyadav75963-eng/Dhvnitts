@@ -7,9 +7,6 @@ internal object Nasalization {
 		if (nasal == '\u0000') {
 			return if (syllable.visarga) "h" else ""
 		}
-		if (nasal == Devanagari.CHANDRABINDU) {
-			return place(next)
-		}
 		return place(next)
 	}
 

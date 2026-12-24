@@ -261,6 +261,7 @@ object EloquenceBridge {
     @JvmStatic
     fun expandEmojisAndPunctuation(input: String, puncMode: Int): String {
         if (input.isEmpty()) return ""
+        val hi = PronunciationDictionary.hasDevanagari(input)
         val sb = StringBuilder(input.length + 32)
         var i = 0
         while (i < input.length) {
@@ -269,7 +270,7 @@ object EloquenceBridge {
             i += cc
             if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || (cp in 0x1F3FB..0x1F3FF)) continue
             if (EmojiDictionary.isEmojiCodePoint(cp)) {
-                val nm = EmojiDictionary.getNaturalName(cp, false)
+                val nm = EmojiDictionary.getNaturalName(cp, hi)
                 if (!nm.isNullOrEmpty()) sb.append(' ').append(nm).append(' ')
                 continue
             }

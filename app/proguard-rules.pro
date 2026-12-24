@@ -1,0 +1,2 @@
+-keep class com.itfb.dhwanitts.PiperEngine { *; }
+-keep class com.blindtechnexus.freeeloquencetts.** { *; }

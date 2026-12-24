@@ -3,13 +3,10 @@ package com.itfb.dhwanitts;
 import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
-import android.database.Cursor;
 import android.media.AudioManager;
-import android.net.Uri;
 import android.os.*;
-import android.provider.ContactsContract;
-import android.telephony.TelephonyManager;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import java.util.Calendar;
 
 public class AnnouncerService extends Service {
@@ -18,15 +15,12 @@ public class AnnouncerService extends Service {
     private long chargeStartMs = 0L, lastOverheatMs = 0L, lastSlowChgMs = 0L;
     private boolean registered = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Runnable callRepeatRunnable, chargeCheckRunnable;
-    private volatile boolean isRinging = false;
-    private String lastRingingNumber = "";
+    private Runnable chargeCheckRunnable;
 
     public static void sync(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE);
         boolean need = p.getBoolean("time_ann_enabled", false)
-                || p.getBoolean("bat_ann_enabled", false)
-                || p.getBoolean("call_ann_enabled", true);
+                || p.getBoolean("bat_ann_enabled", false);
         Intent i = new Intent(ctx, AnnouncerService.class);
         try {
             if (need) {
@@ -57,48 +51,6 @@ public class AnnouncerService extends Service {
         if (!p.getBoolean(key, true)) return false;
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         return am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
-    }
-    private String lookupContactName(String num) {
-        if (num == null || num.trim().isEmpty()) return "";
-        try (Cursor c = getContentResolver().query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)), new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME}, null, null, null)) {
-            if (c != null && c.moveToFirst()) return c.getString(0);
-        } catch (Exception ignored) {}
-        return "";
-    }
-    private String buildCallMsg(String vk, String name, String num, int fmt) {
-        boolean hi = vk != null && vk.toLowerCase().startsWith("hi");
-        String sp = num == null ? "" : num.replaceAll("[^0-9+]", "").replaceAll("(\\d)", "$1 ").trim();
-        boolean hN = name != null && !name.trim().isEmpty(), hP = !sp.isEmpty();
-        String unk = hi ? "अज्ञात नंबर" : "Unknown number";
-        String t = (fmt == 1) ? (hN ? name : (hP ? sp : unk)) : (fmt == 2) ? (hP ? sp : unk) : (hN && hP ? name + ", " + sp : (hN ? name : (hP ? sp : unk)));
-        return hi ? ("इनकमिंग कॉल, " + t) : ("Incoming call from " + t);
-    }
-    private void handleIncomingCall(Context ctx, String state, String num) {
-        SharedPreferences p = ctx.getSharedPreferences("DhwaniTTS_Prefs", Context.MODE_PRIVATE);
-        if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
-            if (!p.getBoolean("call_ann_enabled", true) || isBlockedBySilent(p, "call_ann_silent") || num == null) return;
-            if (isRinging && num.equals(lastRingingNumber)) return;
-            isRinging = true; lastRingingNumber = num;
-            String vk = resolveVoiceKey(ctx, p, "call_ann_voice");
-            int ch = p.getInt("call_ann_channel", 2);
-            int rep = p.getInt("call_ann_repeat", 1);
-            int maxR = (rep == 0) ? 1 : (rep == 1) ? 2 : (rep == 2) ? 3 : 10;
-            String msg = buildCallMsg(vk, lookupContactName(num), num, p.getInt("call_ann_format", 0));
-            if (callRepeatRunnable != null) handler.removeCallbacks(callRepeatRunnable);
-            final int[] cnt = {0};
-            callRepeatRunnable = new Runnable() {
-                @Override public void run() {
-                    if (!isRinging || cnt[0] >= maxR) return;
-                    cnt[0]++; AnnouncerEngine.announceCall(ctx, msg, vk, ch);
-                    if (cnt[0] < maxR) handler.postDelayed(this, 4500);
-                }
-            };
-            handler.postDelayed(callRepeatRunnable, 600);
-        } else if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state) || TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
-            isRinging = false; lastRingingNumber = "";
-            if (callRepeatRunnable != null) handler.removeCallbacks(callRepeatRunnable);
-            AnnouncerEngine.stopCurrent();
-        }
     }
     private int estimateChargeEtaMins(Context ctx, int pct) {
         if (pct >= 100) return 0;
@@ -227,8 +179,6 @@ public class AnnouncerService extends Service {
                     };
                     handler.postDelayed(chargeCheckRunnable, 4000);
                 }
-            } else if (TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(act)) {
-                handleIncomingCall(ctx, in.getStringExtra(TelephonyManager.EXTRA_STATE), in.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER));
             }
         }
     };
@@ -239,21 +189,19 @@ public class AnnouncerService extends Service {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
         }
-        Notification n = new NotificationCompat.Builder(this, CH_ID).setContentTitle("DhwaniTTS Smart Announcer").setContentText("Active for Time, Battery & Call announcements").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setOngoing(true).build();
+        Notification n = new NotificationCompat.Builder(this, CH_ID).setContentTitle("DhwaniTTS Smart Announcer").setContentText("Active for Time & Battery announcements").setSmallIcon(android.R.drawable.ic_lock_silent_mode_off).setOngoing(true).build();
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(404, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            if (Build.VERSION.SDK_INT >= 34) startForeground(404, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(404, n);
         } catch (Exception e) { startForeground(404, n); }
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK); f.addAction(Intent.ACTION_BATTERY_CHANGED);
         f.addAction(Intent.ACTION_POWER_CONNECTED); f.addAction(Intent.ACTION_POWER_DISCONNECTED);
-        f.addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED);
-        registerReceiver(receiver, f); registered = true;
+        ContextCompat.registerReceiver(this, receiver, f, ContextCompat.RECEIVER_NOT_EXPORTED); registered = true;
     }
     @Override public int onStartCommand(Intent i, int fl, int id) { return START_STICKY; }
     @Override public void onDestroy() {
         if (registered) { try { unregisterReceiver(receiver); } catch (Exception ignored) {} registered = false; }
-        if (callRepeatRunnable != null) handler.removeCallbacks(callRepeatRunnable);
         if (chargeCheckRunnable != null) handler.removeCallbacks(chargeCheckRunnable);
         super.onDestroy();
     }

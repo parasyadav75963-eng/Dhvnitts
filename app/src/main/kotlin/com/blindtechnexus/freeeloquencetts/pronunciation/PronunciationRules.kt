@@ -8,6 +8,7 @@ internal object PronunciationRules {
 	private fun pronounce(word: String, language: SpokenLanguage, allowSuffixes: Boolean): String {
 		if (word.isEmpty()) return word
 		if (word.length == 1) return annotate(rules(word, language))
+		lexicon(word, language)?.let { return it }
 		if (allowSuffixes) suffixSplit(word, language)?.let { return it }
 		val phonemes = rules(word, language)
 		if (phonemes.isNotEmpty()) return annotate(phonemes)
@@ -66,9 +67,6 @@ internal object PronunciationRules {
 	}
 
 	private val HINDI_SUFFIXES: List<Pair<String, String>> = listOf(
-		"हरुओंमें" to "huroonmehn", "हरुओंको" to "huroonkoh", "हरुओंने" to "huroonneh",
-		"हरुओंसे" to "huroonseh", "हरुओं" to "huroon", "हरों" to "huron",
-		"हरें" to "hurein", "हरू" to "huroo",
 		"वालों" to "vaalon", "वाला" to "vaalaa", "वाले" to "vaaleh", "वाली" to "vaalee",
 		"करने" to "kurneh", "करना" to "kurnaa", "करता" to "kurtaa",
 		"करती" to "kurtee", "करते" to "kurteh", "किया" to "kiyaa",

@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+fcm_key.json
+keystore.properties
+app/dhwani.keystore
+app/dhwani-release.jks
+*.bak
+*.apk
+*.aab
