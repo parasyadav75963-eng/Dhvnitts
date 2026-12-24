@@ -113,5 +113,37 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="24dp" />
 
+
+        <TextView
+            android:id="@+id/tv_legal_heading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Legal &amp; Open-Source Info"
+            android:textColor="#00E676"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/btn_privacy_policy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Privacy Policy"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_terms_of_use"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Terms of Use"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btn_open_source_licenses"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Open-Source Licenses"
+            android:layout_marginBottom="24dp" />
+
     </LinearLayout>
 </ScrollView>
