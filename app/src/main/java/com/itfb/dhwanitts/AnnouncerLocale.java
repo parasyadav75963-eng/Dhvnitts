@@ -157,7 +157,7 @@ public class AnnouncerLocale {
 
     public static String formatCallAlert(String voiceKey, String appLabel, String name, String num, int fmt) {
         boolean hi = "hi".equals(getLang(voiceKey));
-        String sp = num == null ? "" : num.replaceAll("[^0-9+]", "").replaceAll("(\d)", "$1 ").trim();
+        String sp = num == null ? "" : num.replaceAll("[^0-9+]", "").replaceAll("(\\d)", "$1 ").trim();
         boolean hN = name != null && !name.trim().isEmpty();
         boolean hP = !sp.isEmpty();
         String unk = hi ? "अज्ञात नंबर" : "Unknown number";
