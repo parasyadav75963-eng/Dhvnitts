@@ -9,3 +9,9 @@ app/dhwani-release.jks
 *.bak
 *.apk
 *.aab
+
+# Security: Keys & Firebase
+*.jks
+*.keystore
+app/google-services.json
+*firebase-adminsdk*.json
