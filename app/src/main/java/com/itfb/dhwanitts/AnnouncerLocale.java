@@ -154,4 +154,44 @@ public class AnnouncerLocale {
             return "चेतावनी, बैटरी बहुत गरम हो रही है" + (tempC > 0 ? ", तापमान " + tempC + " डिग्री सेल्सियस है।" : "।") + " कृपया फ़ोन को ठंडा होने दें।";
         return "Warning, battery is overheating" + (tempC > 0 ? ", temperature is " + tempC + " degrees Celsius." : ".") + " Please let the phone cool down.";
     }
+
+    public static String formatCallAlert(String voiceKey, String appLabel, String name, String num, int fmt) {
+        boolean hi = "hi".equals(getLang(voiceKey));
+        String sp = num == null ? "" : num.replaceAll("[^0-9+]", "").replaceAll("(\d)", "$1 ").trim();
+        boolean hN = name != null && !name.trim().isEmpty();
+        boolean hP = !sp.isEmpty();
+        String unk = hi ? "अज्ञात नंबर" : "Unknown number";
+        String who = fmt == 1 ? (hN ? name : (hP ? sp : unk))
+                   : fmt == 2 ? (hP ? sp : unk)
+                   : (hN && hP ? name + ", " + sp : (hN ? name : (hP ? sp : unk)));
+        boolean isPhone = appLabel == null || appLabel.isEmpty() || appLabel.toLowerCase().contains("phone");
+        if (hi) return isPhone ? ("इनकमिंग कॉल, " + who) : (appLabel + ", " + who);
+        return isPhone ? ("Incoming call from " + who) : (appLabel + " from " + who);
+    }
+
+    public static String formatMessageAlert(String voiceKey, String appName, String sender) {
+        String app = (appName == null || appName.trim().isEmpty()) ? "App" : appName.trim();
+        String who = (sender == null || sender.trim().isEmpty()) ? "" : sender.trim();
+        switch (getLang(voiceKey)) {
+            case "hi": return who.isEmpty() ? (app + " पर नया मैसेज आया है।") : (who + " ने " + app + " पर मैसेज किया है।");
+            case "mr": return who.isEmpty() ? (app + " वर नवीन मेसेज आला आहे.") : (who + " यांचा " + app + " वर मेसेज आला आहे.");
+            case "bn": return who.isEmpty() ? (app + "-এ নতুন মেসেজ এসেছে।") : (who + " " + app + "-এ মেসেজ পাঠিয়েছেন।");
+            case "gu": return who.isEmpty() ? (app + " પર નવો મેસેજ આવ્યો છે.") : (who + " નો " + app + " પર મેસેજ છે.");
+            case "pa": return who.isEmpty() ? (app + " 'ਤੇ ਨਵਾਂ ਸੁਨੇਹਾ ਆਇਆ ਹੈ।") : (who + " ਨੇ " + app + " 'ਤੇ ਸੁਨੇਹਾ ਭੇਜਿਆ ਹੈ।");
+            default: return who.isEmpty() ? ("New message on " + app + ".") : ("New " + app + " message from " + who + ".");
+        }
+    }
+
+    public static String formatOtpAlert(String voiceKey, String digits) {
+        String d = digits == null ? "" : digits.replaceAll("[^0-9]", "");
+        if (d.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.length(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(d.charAt(i));
+        }
+        String spaced = sb.toString();
+        if ("hi".equals(getLang(voiceKey))) return "नया ओ टी पी आया है। " + spaced + "।";
+        return "New O T P received. " + spaced + ".";
+    }
 }

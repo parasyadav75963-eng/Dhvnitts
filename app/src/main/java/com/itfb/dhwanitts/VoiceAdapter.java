@@ -85,25 +85,11 @@ public class VoiceAdapter extends RecyclerView.Adapter<VoiceAdapter.VoiceViewHol
             if (holder.progressBar != null) holder.progressBar.setVisibility(View.GONE);
         }
 
-        holder.btnPreview.setOnClickListener(v -> {
-            if (isBuiltIn) {
-                Toast.makeText(context, "Playing Eloquence preview...", Toast.LENGTH_SHORT).show();
-                String previewText = VoiceLangHelper.getSampleTextForVoice(voice.getKey().replace(EloquenceBridge.KEY_PREFIX, ""));
-                executorService.execute(() -> {
-                    EloquenceBridge.loadPrefs(context);
-                    byte[] pcm = EloquenceBridge.synthesizePcm(voice.getKey(), previewText, 100, 100);
-                    if (pcm != null && pcm.length > 0) PiperAudioPlayer.playAudio(pcm, EloquenceBridge.getActiveSampleRate());
-                });
-            } else if (modelFile.exists() && modelFile.length() > 1024 && configFile.exists()) {
-                Toast.makeText(context, "Playing preview...", Toast.LENGTH_SHORT).show();
-                String previewText = VoiceLangHelper.getSampleTextForVoice(voice.getKey().replace("__turbo","").replace("__crisp","").replace("__sonic",""));
-                VoiceLangHelper.tuneConfigForZeroStutter(configFile, voice.getKey().replace("__turbo","").replace("__crisp","").replace("__sonic",""));
-                playRealPreview(modelFile.getAbsolutePath(), configFile.getAbsolutePath(), previewText, context);
-            } else {
-                Toast.makeText(context, "Loading online preview...", Toast.LENGTH_SHORT).show();
-                playOnlinePreview(voice, context);
-            }
-        });
+        boolean isPrev = VoicePreviewManager.isPlaying(voice.getKey());
+        holder.btnPreview.setText(isPrev ? "Stop Preview" : "Preview");
+        holder.btnPreview.setContentDescription((isPrev ? "Stop Preview for " : "Preview ") + voice.getName());
+        holder.btnPreview.setOnClickListener(v ->
+            VoicePreviewManager.togglePreview(context, voice, modelFile, configFile, this::notifyDataSetChanged));
 
         holder.btnDownload.setOnClickListener(v -> {
             activeProgress.put(voice.getKey(), 0);
@@ -118,70 +104,11 @@ public class VoiceAdapter extends RecyclerView.Adapter<VoiceAdapter.VoiceViewHol
         });
 
         holder.btnDelete.setOnClickListener(v -> {
+            if (VoicePreviewManager.isPlaying(voice.getKey())) VoicePreviewManager.stopAll();
             if (modelFile.exists()) modelFile.delete();
             if (configFile.exists()) configFile.delete();
             Toast.makeText(context, "Voice Deleted", Toast.LENGTH_SHORT).show();
             notifyItemChanged(holder.getAdapterPosition());
-        });
-    }
-    private static android.media.MediaPlayer onlinePlayer;
-
-    private void playOnlinePreview(VoiceModel voice, Context context) {
-        executorService.execute(() -> {
-            try {
-                PiperAudioPlayer.stopAudio();
-                if (onlinePlayer != null) {
-                    try { onlinePlayer.stop(); onlinePlayer.release(); } catch (Exception ignored) {}
-                    onlinePlayer = null;
-                }
-                String mp = voice.getModelPath();
-                if (mp == null) mp = "";
-                mp = mp.replace("https://huggingface.co/rhasspy/piper-voices/resolve/main/", "");
-                int idx = mp.lastIndexOf('/');
-                if (idx <= 0) {
-                    mainHandler.post(() -> Toast.makeText(context, "Preview not available for this voice", Toast.LENGTH_SHORT).show());
-                    return;
-                }
-                String sampleUrl = "https://rhasspy.github.io/piper-samples/samples/" + mp.substring(0, idx) + "/speaker_0.mp3";
-                android.media.MediaPlayer player = new android.media.MediaPlayer();
-                player.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build());
-                player.setDataSource(sampleUrl);
-                player.setOnCompletionListener(mp1 -> { try { mp1.release(); } catch (Exception ignored) {} });
-                player.setOnErrorListener((mp1, what, extra) -> {
-                    mainHandler.post(() -> Toast.makeText(context, "Online preview unavailable. Check internet.", Toast.LENGTH_SHORT).show());
-                    try { mp1.release(); } catch (Exception ignored) {}
-                    return true;
-                });
-                player.prepare();
-                onlinePlayer = player;
-                player.start();
-            } catch (Exception e) {
-                mainHandler.post(() -> Toast.makeText(context, "Online preview failed. Check internet.", Toast.LENGTH_SHORT).show());
-            }
-        });
-    }
-
-    private void playRealPreview(String modelPath, String configPath, String text, Context context) {
-        executorService.execute(() -> {
-            try {
-                PiperEngine engine = new PiperEngine();
-                PiperEngine.applyModeForPath(modelPath);
-                if (engine.initEngine(modelPath, configPath, PiperEngine.setupEspeakData(context))) {
-                    byte[] audioData = engine.synthesizeText(text, 1.0f);
-                    if (audioData != null && audioData.length > 0) {
-                        int sr = VoiceLangHelper.readSampleRate(new File(configPath));
-                        PiperAudioPlayer.playAudio(audioData, sr);
-                    } else {
-                        mainHandler.post(() -> Toast.makeText(context, "Synthesis failed", Toast.LENGTH_SHORT).show());
-                    }
-                    engine.destroyEngine();
-                } else {
-                    mainHandler.post(() -> Toast.makeText(context, "Engine Init Failed!", Toast.LENGTH_LONG).show());
-                }
-            } catch (Exception e) { e.printStackTrace(); }
         });
     }
 
@@ -215,21 +142,25 @@ public class VoiceAdapter extends RecyclerView.Adapter<VoiceAdapter.VoiceViewHol
         });
     }
     private void downloadSingleWithProgress(String urlStr, File outputFile, String voiceKey, VoiceViewHolder holder, boolean trackPercent) throws Exception {
-        URL url = new URL(urlStr);
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(30000);
-        conn.setInstanceFollowRedirects(true);
-        conn.connect();
-        int code = conn.getResponseCode();
-        if (code >= 300 && code < 400) {
-            String loc = conn.getHeaderField("Location");
-            if (loc != null) {
+        String cur = urlStr;
+        HttpURLConnection conn = null;
+        for (int i = 0; i < 6; i++) {
+            conn = (HttpURLConnection) new URL(cur).openConnection();
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("User-Agent", "DhwaniTTS-Updater");
+            conn.connect();
+            int code = conn.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String loc = conn.getHeaderField("Location");
                 conn.disconnect();
-                conn = (HttpURLConnection) new URL(loc).openConnection();
-                conn.connect();
+                if (loc != null && !loc.isEmpty()) { cur = loc; continue; }
             }
+            break;
         }
+        if (conn == null || conn.getResponseCode() != HttpURLConnection.HTTP_OK)
+            throw new Exception("HTTP " + (conn != null ? conn.getResponseCode() : 0));
         int totalLen = conn.getContentLength();
         InputStream in = conn.getInputStream();
         FileOutputStream out = new FileOutputStream(outputFile);

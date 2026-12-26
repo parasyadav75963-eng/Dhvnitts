@@ -16,15 +16,8 @@ public class WhatsNewDialog {
         try {
             PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long vc = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
-            return (pi.versionName != null ? pi.versionName : "1.0") + "_" + vc;
-        } catch (Exception e) { return "v_current"; }
-    }
-
-    private static String getVersionName(Context ctx) {
-        try {
-            PackageInfo pi = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-            return pi.versionName != null ? pi.versionName : "";
-        } catch (Exception e) { return ""; }
+            return (pi.versionName != null ? pi.versionName : "27.0") + "_" + vc;
+        } catch (Exception e) { return "v27_0"; }
     }
 
     private static void addHeading(Context ctx, LinearLayout box, String title) {
@@ -57,45 +50,37 @@ public class WhatsNewDialog {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(44, 24, 44, 28);
 
-        String vn = getVersionName(ctx);
         TextView intro = new TextView(ctx);
-        intro.setText("Welcome to DhwaniTTS" + (vn.isEmpty() ? "" : " v" + vn) + "! Here is everything new and improved in this update:");
+        intro.setText("Merry Christmas 2026 & Happy New Year 2027!\n\nWelcome to DhwaniTTS v27.0 — The Biggest Update! This special Christmas and New Year gift from Interested Technology for Blind (ITFB) is dedicated to our amazing community. Wishing you a joyful, accessible, and successful year ahead!");
         intro.setTextSize(15f);
-        intro.setPadding(0, 0, 0, 10);
+        intro.setLineSpacing(4f, 1.15f);
+        intro.setPadding(0, 0, 0, 12);
         box.addView(intro);
 
-        addHeading(ctx, box, "1. All-New Dhwani Smart Reader");
-        addItem(ctx, box, "Dedicated Smart Reader Home Screen with Bookmarks category, Recent History, and individual More Options (Share, Export, Delete) for every file.");
-        addItem(ctx, box, "Offline Hindi (Devanagari) and English (Latin) OCR powered by ML Kit for Camera photos, Gallery images, and multi-page scanned PDFs.");
-        addItem(ctx, box, "Full document support for PDF, DOCX, EPUB, HTML, TXT, Clipboard paste, and direct Share-to-Dhwani from other apps.");
-        addItem(ctx, box, "Immersive audio cues: soothing background music while scanning, scan completion chime, and realistic page-turn sound effects.");
-        addItem(ctx, box, "Media-style Previous, Play/Pause, and Next controls with Line, Paragraph, and Page navigation plus live highlighted text display.");
-        addItem(ctx, box, "Top-right More Options menu featuring Line, Paragraph, and Page Bookmarking, Playback Speed (0.5x to 3.0x), Sleep Timer up to 90 minutes, Search in Text, Go to Page, and Cancel Reading.");
-        addItem(ctx, box, "Multi-format Share and Export directly to Downloads: Plain Text, TXT, PDF, PNG Image, DOCX, HTML, and WAV Audio.");
+        addHeading(ctx, box, "1. HD Audio, Ultra-Fast Speed & Pronunciation Upgrade");
+        addItem(ctx, box, "Faster first-word TalkBack response with optimized ONNX threading and low-latency chunking.");
+        addItem(ctx, box, "All-new permanent Text Normalizer for accurate reading of dates, times, rupees, phone numbers, units, and acronyms.");
+        addItem(ctx, box, "Cleaner HD audio with cubic resampling, native sample rate playback, and fixed Devanagari & IPA pronunciation.");
 
-        addHeading(ctx, box, "2. New Explore Tab & Cleaner Navigation");
-        addItem(ctx, box, "The Settings tab has been upgraded to the Explore tab, bringing Dhwani Smart Reader and all Smart Announcers together.");
-        addItem(ctx, box, "App Settings, System TTS Settings, Notifications Inbox, Mix Language & Default Voices, and Eloquence Audio Quality are now neatly placed inside the TTS Navigation Menu on Home.");
-        addItem(ctx, box, "Watch Official Tutorial is now directly available inside the About DhwaniTTS screen.");
+        addHeading(ctx, box, "2. Indian English (en_IN) & Verified Indian Voices");
+        addItem(ctx, box, "Added native Indian English (Spicor) plus verified Tamil Rasa voices across all 4 engine modes.");
+        addItem(ctx, box, "Cleaned up Indian voice catalog with 10+ authentic regional Indian languages ready to download.");
 
-        addHeading(ctx, box, "3. Upgraded Smart Announcers");
-        addItem(ctx, box, "Added Volume Channel dropdown (Media, Alarm, Ringtone) in Time, Battery, and Call Announcers.");
-        addItem(ctx, box, "Added custom minute interval and custom battery percentage input fields for personalized announcements.");
-        addItem(ctx, box, "Added Smart Charging Alerts with independent toggles for Slow Charging, Full Charge ETA, and Overheating warnings.");
-        addItem(ctx, box, "Improved background service stability with zero memory leaks and automatic fallback voice protection.");
+        addHeading(ctx, box, "3. New Smart OTP & Message Announcers");
+        addItem(ctx, box, "Smart OTP Announcer reads incoming OTP digits slowly one by one, with an optional Earphones-Only privacy toggle.");
+        addItem(ctx, box, "Smart Message Announcer speaks only the sender name and app name for WhatsApp, Telegram, SMS, and more — never reading private message text.");
 
-        addHeading(ctx, box, "4. Voice Engine & Mix-Language Fixes");
-        addItem(ctx, box, "Permanently removed the deprecated Eloquence Hindi voice for cleaner and crash-free speech.");
-        addItem(ctx, box, "Fixed mixed-language switching latency and resolved audio cracking and distortion issues.");
-        addItem(ctx, box, "Upgraded Manage Active Voices to support per-language Auto-Mix and Default Voice selection.");
+        addHeading(ctx, box, "4. Multi-App Call Announcer & Accurate Battery ETA");
+        addItem(ctx, box, "Choose exactly which calling apps to announce (Phone, WhatsApp, Telegram, Truecaller, Meet, and more) with Quiet Hours support.");
+        addItem(ctx, box, "Fixed unrealistic charging time estimates on Redmi and other Android devices.");
 
-        addHeading(ctx, box, "5. Natural Emoji & Pronunciation Fixes");
-        addItem(ctx, box, "Fixed character and word spelling issues across Hindi and English text.");
-        addItem(ctx, box, "Added CLDR-based natural emoji pronunciation for smoother screen-reader playback.");
+        addHeading(ctx, box, "5. Smart Voice Preview & Legal Menu");
+        addItem(ctx, box, "Single-instance Preview with instant Play/Stop Preview toggle and automatic stop when leaving the app.");
+        addItem(ctx, box, "Privacy Policy, Terms of Use, and Open-Source Licenses are now directly in the TTS Navigation Menu with an Open in Browser button.");
 
         sv.addView(box);
         new AlertDialog.Builder(ctx)
-            .setTitle("What's New in DhwaniTTS")
+            .setTitle("DhwaniTTS v27.0 — Biggest Update")
             .setView(sv)
             .setCancelable(false)
             .setPositiveButton("Continue", (d, w) -> sp.edit().putString(KEY_SEEN, verKey).apply())

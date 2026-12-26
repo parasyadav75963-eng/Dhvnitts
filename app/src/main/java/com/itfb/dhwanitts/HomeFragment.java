@@ -121,6 +121,8 @@ public class HomeFragment extends Fragment {
         refreshAllData();
     }
 
+    @Override public void onPause() { super.onPause(); VoicePreviewManager.stopAll(); PiperAudioPlayer.stopAudio(); }
+
     private void refreshAllData() {
         scanDownloadedVoices();
         loadSavedSettings();
@@ -353,7 +355,10 @@ public class HomeFragment extends Fragment {
             "App Settings",
             "System TTS Settings",
             "Notifications & Updates Inbox (" + nCnt + ")",
-            "About DhwaniTTS & Tutorial"
+            "About DhwaniTTS & Tutorial",
+            "Privacy Policy",
+            "Terms of Use",
+            "Open-Source Licenses"
         };
         new android.app.AlertDialog.Builder(requireContext())
             .setTitle("TTS Navigation Menu")
@@ -366,6 +371,9 @@ public class HomeFragment extends Fragment {
                     catch (Exception e) { startActivity(new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
                 } else if (which == 4) NotificationHelper.openInboxDialog(requireContext(), null);
                 else if (which == 5) startActivity(new android.content.Intent(requireContext(), AboutActivity.class));
+                else if (which == 6) LegalDocHelper.show(requireContext(), "Privacy Policy", "privacy-policy.html");
+                else if (which == 7) LegalDocHelper.show(requireContext(), "Terms of Use", "terms-of-use.html");
+                else if (which == 8) LegalDocHelper.show(requireContext(), "Open-Source Licenses", "licenses.html");
             })
             .setNegativeButton("Close", null)
             .show();

@@ -17,16 +17,16 @@ public class AnnouncerDialogs {
     private static ArrayAdapter<String> makeAdapter(Context ctx, String[] items) {
         return makeAdapter(ctx, Arrays.asList(items));
     }
-    private static TextView addInfo(Context ctx, LinearLayout box, String text) {
+    static TextView addInfo(Context ctx, LinearLayout box, String text) {
         TextView tv = new TextView(ctx); tv.setText(text); tv.setTextSize(14f); tv.setPadding(0, 16, 0, 6);
         box.addView(tv); return tv;
     }
-    private static Switch addToggle(Context ctx, LinearLayout box, String title, String desc, boolean checked) {
+    static Switch addToggle(Context ctx, LinearLayout box, String title, String desc, boolean checked) {
         addInfo(ctx, box, desc);
         Switch sw = new Switch(ctx); sw.setText(title); sw.setContentDescription(title + ". " + desc);
         sw.setChecked(checked); sw.setPadding(0, 8, 0, 12); box.addView(sw); return sw;
     }
-    private static Spinner addDropdown(Context ctx, LinearLayout box, String desc, String[] items, int sel) {
+    static Spinner addDropdown(Context ctx, LinearLayout box, String desc, String[] items, int sel) {
         addInfo(ctx, box, desc);
         Spinner sp = new Spinner(ctx); sp.setContentDescription(desc); sp.setAdapter(makeAdapter(ctx, items));
         if (sel >= 0 && sel < items.length) sp.setSelection(sel);
@@ -52,7 +52,7 @@ public class AnnouncerDialogs {
     public static void requestCallPermissions(Context ctx) {
         DisclosureHelper.openCallNotificationAccess(ctx);
     }
-    private static void attachLangVoicePickers(Context ctx, LinearLayout box, List<VoiceModel> allVoices, String savedKey, Spinner[] outSp, List<VoiceModel> outList) {
+    static void attachLangVoicePickers(Context ctx, LinearLayout box, List<VoiceModel> allVoices, String savedKey, Spinner[] outSp, List<VoiceModel> outList) {
         LinkedHashSet<String> langSet = new LinkedHashSet<>();
         String savedLang = "";
         for (VoiceModel vm : allVoices) {
@@ -196,6 +196,11 @@ public class AnnouncerDialogs {
         Spinner spCh = addDropdown(ctx, box, "Volume Channel (Stream):", AnnouncerEngine.VOLUME_CHANNELS, p.getInt("call_ann_channel", 2));
         Spinner[] spVH = new Spinner[1]; List<VoiceModel> fList = new ArrayList<>();
         attachLangVoicePickers(ctx, box, voices, p.getString("call_ann_voice", ""), spVH, fList);
+        addInfo(ctx, box, "Select Calling Apps to Announce:");
+        Map<String, Switch> callSw = new LinkedHashMap<>();
+        for (AnnouncerAppRegistry.AppSpec app : AnnouncerAppRegistry.CALL_APPS) {
+            callSw.put(app.id, addToggle(ctx, box, app.label, "Announce incoming calls from " + app.label, AnnouncerAppRegistry.isCallAppEnabled(p, app)));
+        }
         Button btnPerm = new Button(ctx); btnPerm.setText("Enable Call Notification Access");
         btnPerm.setOnClickListener(v -> requestCallPermissions(ctx)); box.addView(btnPerm);
         Button btnTest = new Button(ctx); btnTest.setText("Test Call Announcement");
@@ -211,9 +216,11 @@ public class AnnouncerDialogs {
             .setPositiveButton("Save Settings", (d, w) -> {
                 int pos = spVH[0].getSelectedItemPosition();
                 String vKey = (pos >= 0 && pos < fList.size()) ? fList.get(pos).getKey() : "";
-                p.edit().putBoolean("call_ann_enabled", swEn.isChecked()).putBoolean("call_ann_silent", swSil.isChecked())
+                SharedPreferences.Editor ed = p.edit().putBoolean("call_ann_enabled", swEn.isChecked()).putBoolean("call_ann_silent", swSil.isChecked())
                     .putInt("call_ann_format", spFmt.getSelectedItemPosition()).putInt("call_ann_repeat", spRep.getSelectedItemPosition())
-                    .putInt("call_ann_channel", spCh.getSelectedItemPosition()).putString("call_ann_voice", vKey).apply();
+                    .putInt("call_ann_channel", spCh.getSelectedItemPosition()).putString("call_ann_voice", vKey);
+                for (Map.Entry<String, Switch> e : callSw.entrySet()) ed.putBoolean(AnnouncerAppRegistry.callPrefKey(e.getKey()), e.getValue().isChecked());
+                ed.apply();
                 if (swEn.isChecked() && !CallNotificationListener.isEnabled(ctx)) requestCallPermissions(ctx);
                 AnnouncerService.sync(ctx);
                 Toast.makeText(ctx, "Smart Call Announcer Saved!", Toast.LENGTH_SHORT).show();
@@ -225,7 +232,7 @@ public class AnnouncerDialogs {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(42, 24, 42, 24);
-        Switch swQuiet = addToggle(ctx, box, "Enable Quiet Hours (Do Not Disturb)", "Pause Time & Battery alerts during sleep hours.", prefs.getBoolean("quiet_hours_enabled", false));
+        Switch swQuiet = addToggle(ctx, box, "Enable Quiet Hours (Do Not Disturb)", "Pause Time, Battery, Call, Message & OTP alerts during sleep hours.", prefs.getBoolean("quiet_hours_enabled", false));
         String[] hours = {"12:00", "1:00", "2:00", "3:00", "4:00", "5:00", "6:00", "7:00", "8:00", "9:00", "10:00", "11:00"};
         int s24 = prefs.getInt("quiet_start_24h", 23), e24 = prefs.getInt("quiet_end_24h", 6);
         Spinner spStart = addDropdown(ctx, box, "Quiet Hours Start Time:", hours, s24 % 12);

@@ -53,19 +53,28 @@ public class AnnouncerService extends Service {
         return am != null && am.getRingerMode() != AudioManager.RINGER_MODE_NORMAL;
     }
     private int estimateChargeEtaMins(Context ctx, int pct) {
-        if (pct >= 100) return 0;
+        int rem = 100 - pct;
+        if (rem <= 0) return 0;
+        int minOk = Math.max(1, rem / 5);
+        int maxOk = Math.min(240, Math.max(15, (int) Math.ceil(rem * 3.0)));
+        if (chargeStartPct >= 0 && (pct - chargeStartPct) >= 2 && chargeStartMs > 0) {
+            long elapsedMin = (System.currentTimeMillis() - chargeStartMs) / 60000L;
+            if (elapsedMin >= 2) {
+                int obs = (int) Math.round((elapsedMin * (double) rem) / (pct - chargeStartPct));
+                if (obs >= minOk && obs <= maxOk) return obs;
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             try {
                 BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
                 if (bm != null) {
                     long ms = bm.computeChargeTimeRemaining();
-                    if (ms > 60000L && ms < 43200000L) return (int) Math.round(ms / 60000.0);
+                    if (ms > 60000L && ms <= maxOk * 60000L) {
+                        int m = (int) Math.round(ms / 60000.0);
+                        if (m >= minOk && m <= maxOk) return m;
+                    }
                 }
             } catch (Exception ignored) {}
-        }
-        if (chargeStartPct >= 0 && pct > chargeStartPct && chargeStartMs > 0) {
-            long elapsedMin = (System.currentTimeMillis() - chargeStartMs) / 60000L;
-            if (elapsedMin >= 1) return Math.max(1, (int) ((elapsedMin * (100 - pct)) / (pct - chargeStartPct)));
         }
         return -1;
     }
@@ -127,10 +136,10 @@ public class AnnouncerService extends Service {
         int step = (idx == 0) ? 5 : (idx == 1) ? 10 : (idx == 2) ? 15 : (idx == 3) ? 20 : Math.max(1, p.getInt("bat_ann_custom_pct", 10));
         if (pct == 100 && chg && p.getBoolean("bat_ann_full", true) && lastAnnouncedBatPct != 100) {
             lastAnnouncedBatPct = 100;
-            AnnouncerEngine.announce(ctx, AnnouncerLocale.formatBattery(vk, 100, true), vk, tn, ch);
+            AnnouncerEngine.announce(ctx, AnnouncerLocale.formatBatteryFull(vk), vk, tn, ch);
         } else if (pct <= 20 && !chg && p.getBoolean("bat_ann_low", true) && (lastAnnouncedBatPct < 0 || Math.abs(pct - lastAnnouncedBatPct) >= 5)) {
             lastAnnouncedBatPct = pct;
-            AnnouncerEngine.announce(ctx, AnnouncerLocale.formatBattery(vk, pct, false), vk, tn, ch);
+            AnnouncerEngine.announce(ctx, AnnouncerLocale.formatBatteryLow(vk, pct), vk, tn, ch);
         } else if (pct % step == 0 && pct != lastAnnouncedBatPct) {
             lastAnnouncedBatPct = pct;
             String msg = AnnouncerLocale.formatBattery(vk, pct, chg) + addChargeExtras(ctx, p, intent, vk, pct, chg);
@@ -167,6 +176,7 @@ public class AnnouncerService extends Service {
                     int sc = bs.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
                     if (lv >= 0 && sc > 0) curPct = (lv * 100) / sc;
                 }
+                if (conn && curPct >= 0) { chargeStartPct = curPct; chargeStartMs = System.currentTimeMillis(); }
                 AnnouncerEngine.announce(ctx, AnnouncerLocale.formatCharger(vk, conn, curPct), vk, tn, ch);
                 if (conn && (p.getBoolean("bat_ann_slow_chg", false) || p.getBoolean("bat_ann_eta", false))) {
                     if (chargeCheckRunnable != null) handler.removeCallbacks(chargeCheckRunnable);
@@ -177,7 +187,7 @@ public class AnnouncerService extends Service {
                         String ext = addChargeExtras(ctx, p, b, vk, pct, true).trim();
                         if (!ext.isEmpty()) AnnouncerEngine.announce(ctx, ext, vk, 0, ch);
                     };
-                    handler.postDelayed(chargeCheckRunnable, 4000);
+                    handler.postDelayed(chargeCheckRunnable, 12000);
                 }
             }
         }

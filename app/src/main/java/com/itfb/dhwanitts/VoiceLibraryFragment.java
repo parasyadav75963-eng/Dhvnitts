@@ -117,6 +117,7 @@ public class VoiceLibraryFragment extends Fragment {
     }
 
     private void applyModeAndLanguageFilter() {
+        VoicePreviewManager.stopAll();
         if (allVoicesMaster.isEmpty()) return;
         int mPos = modeSpinner != null ? modeSpinner.getSelectedItemPosition() : 0;
         int lPos = langSpinner != null ? langSpinner.getSelectedItemPosition() : 0;
@@ -254,6 +255,17 @@ public class VoiceLibraryFragment extends Fragment {
                 uniqueLangs.add(langEnglish);
             }
 
+            for (VoiceModel ex : VoiceLangHelper.getExtraIndianVoices(voicesDir)) {
+                fetchedVoices.add(ex);
+                String ek = ex.getKey();
+                File mS = new File(voicesDir, ek + "__sonic.onnx"), cS = new File(voicesDir, ek + "__sonic.onnx.json");
+                fetchedVoices.add(new VoiceModel(ek + "__sonic", ex.getLanguageName(), ex.getCountry(), ex.getVoiceName() + " [Sonic]", "sonic-fast", ex.getModelPath(), ex.getConfigPath(), ex.getSizeMB(), mS.exists() && cS.exists(), MODE_SONIC));
+                File mC = new File(voicesDir, ek + "__crisp.onnx"), cC = new File(voicesDir, ek + "__crisp.onnx.json");
+                fetchedVoices.add(new VoiceModel(ek + "__crisp", ex.getLanguageName(), ex.getCountry(), ex.getVoiceName() + " [Crisp]", "crisp-reflex", ex.getModelPath(), ex.getConfigPath(), ex.getSizeMB(), mC.exists() && cC.exists(), MODE_CRISP));
+                File mT = new File(voicesDir, ek + "__turbo.onnx"), cT = new File(voicesDir, ek + "__turbo.onnx.json");
+                fetchedVoices.add(new VoiceModel(ek + "__turbo", ex.getLanguageName(), ex.getCountry(), ex.getVoiceName() + " [Turbo]", "turbo-robotic", ex.getModelPath(), ex.getConfigPath(), ex.getSizeMB(), mT.exists() && cT.exists(), MODE_TURBO));
+                uniqueLangs.add(ex.getLanguageName());
+            }
             for (VoiceModel evv : EloquenceBridge.getBuiltInVoices()) {
                 fetchedVoices.add(evv);
                 uniqueLangs.add(evv.getLanguageName());
@@ -278,4 +290,7 @@ public class VoiceLibraryFragment extends Fragment {
             e.printStackTrace();
         }
     }
+
+    @Override public void onPause() { super.onPause(); VoicePreviewManager.stopAll(); }
+    @Override public void onDestroyView() { VoicePreviewManager.stopAll(); super.onDestroyView(); }
 }

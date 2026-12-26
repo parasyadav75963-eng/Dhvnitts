@@ -105,6 +105,9 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override protected void onPause() { super.onPause(); VoicePreviewManager.stopAll(); PiperAudioPlayer.stopAudio(); }
+    @Override protected void onStop() { super.onStop(); VoicePreviewManager.stopAll(); PiperAudioPlayer.stopAudio(); }
+
     @Override
     public void onBackPressed() {
         BottomNavigationView nav = findViewById(R.id.bottom_navigation);

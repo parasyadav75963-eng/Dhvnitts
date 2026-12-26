@@ -39,12 +39,20 @@ public class DisclosureHelper {
       });
   }
 
+  public static void openNotificationAccess(Context ctx) { openCallNotificationAccess(ctx); }
+
   public static void openCallNotificationAccess(Context ctx) {
     if (CallNotificationListener.isEnabled(ctx)) {
-      Toast.makeText(ctx, "Call Notification Access is already enabled!", Toast.LENGTH_SHORT).show(); return;
+      Toast.makeText(ctx, "Notification Access is already enabled!", Toast.LENGTH_SHORT).show(); return;
     }
-    show(ctx, "Notification Access for Call Announcer",
-      "DhwaniTTS uses Notification Access ONLY to read incoming call notifications and announce the caller name or number.\n\nNo OTPs, bank alerts, or private messages are saved or shared.\n\nAndroid 13+: If blocked, open App Info, tap the 3-dots menu, and tap Allow restricted settings.\n\nOpen Notification Access settings?",
+    show(ctx, "Notification Access for Smart Announcers",
+      "DhwaniTTS uses Notification Access strictly offline on your device for accessibility:\n"
+      + "• Call Announcer: speaks incoming caller name or number for your selected apps.\n"
+      + "• Message Announcer: speaks only the sender name and app name (never reads private message text).\n"
+      + "• OTP Announcer: reads incoming OTP digits slowly so visually impaired users can enter them easily.\n\n"
+      + "No OTPs, calls, or messages are saved, logged, or shared.\n\n"
+      + "Android 13+: If blocked, open App Info, tap the 3-dots menu, and tap Allow restricted settings.\n\n"
+      + "Open Notification Access settings?",
       "Yes, Open Settings", () -> {
         try { ctx.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
         catch (Exception e) { Toast.makeText(ctx, "Cannot open Notification Access settings", Toast.LENGTH_SHORT).show(); }

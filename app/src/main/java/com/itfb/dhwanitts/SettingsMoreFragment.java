@@ -60,8 +60,14 @@ public class SettingsMoreFragment extends Fragment {
                 "Custom %, Slow Charging, Full ETA, Overheating & Channel",
                 v -> AnnouncerDialogs.showBatteryAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
         addExploreBtn(box, "Smart Call Announcer",
-                "Caller Name/Number, Repeat Count & Volume Channel",
+                "Phone, WhatsApp, Telegram & other call apps, Repeat & Voice",
                 v -> AnnouncerDialogs.showCallAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
+        addExploreBtn(box, "Smart Message Announcer",
+                "Announce sender & app name for WhatsApp, Telegram, SMS & more",
+                v -> AnnouncerExtraDialogs.showMessageAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
+        addExploreBtn(box, "Smart OTP Announcer",
+                "Read incoming OTP digits slowly one by one with privacy control",
+                v -> AnnouncerExtraDialogs.showOtpAnnouncerDialog(requireContext(), loadInstalledVoices(requireContext())));
         addExploreBtn(box, "Quiet Hours Settings",
                 "Pause automatic announcements during sleep hours",
                 v -> AnnouncerDialogs.showQuietHoursDialog(requireContext()));

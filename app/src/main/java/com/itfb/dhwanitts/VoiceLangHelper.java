@@ -14,6 +14,7 @@ public class VoiceLangHelper {
     public static String getSampleTextForVoice(String key) {
         if (key == null) return "Welcome to Dhwani Text to Speech.";
         String k = key.toLowerCase();
+        if (k.startsWith("en_in") || k.contains("en-in")) return "Namaste, welcome to Dhwani Text to Speech. This Indian English voice is clear, fast, and natural.";
         if (k.startsWith("hi_") || k.contains("hindi"))
             return "नमस्ते, ध्वनि टीटीएस में आपका स्वागत है। यह आवाज़ बिल्कुल स्पष्ट और प्राकृतिक है।";
         if (k.startsWith("mr_") || k.contains("marathi"))
@@ -40,6 +41,7 @@ public class VoiceLangHelper {
             return "नमस्ते, ध्वनि टीटीएस मध्ये भवतः स्वागतम् अस्ति। एषः स्वरः अतीव स्पष्टः वर्तते।";
         if (k.startsWith("ne_") || k.contains("nepali"))
             return "नमस्ते, ध्वनि टीटीएसमा तपाईंलाई स्वागत छ। यो आवाज एकदम स्पष्ट र प्राकृतिक छ।";
+        if (k.startsWith("ur_") || k.contains("urdu")) return "سلام، دھونی ٹی ٹی ایس میں خوش آمدید۔ یہ آواز بالکل واضح اور قدرتی ہے۔";
         return "Hello, welcome to Dhwani TTS. This voice is crystal clear, fast, and natural.";
     }
     public static void tuneConfigForZeroStutter(File configFile, String voiceKey) {
@@ -56,16 +58,17 @@ public class VoiceLangHelper {
                 inf = new JSONObject();
                 root.put("inference", inf);
             }
-            inf.put("noise_scale", 0.667);
-            inf.put("length_scale", 1.0);
-            inf.put("noise_w", 0.8);
+            if (!inf.has("noise_scale")) inf.put("noise_scale", 0.667);
+            if (!inf.has("length_scale")) inf.put("length_scale", 1.0);
+            if (!inf.has("noise_w")) inf.put("noise_w", 0.8);
 
             JSONObject espeak = root.optJSONObject("espeak");
             if (espeak == null) {
                 espeak = new JSONObject();
                 root.put("espeak", espeak);
             }
-            String k = voiceKey != null ? voiceKey.toLowerCase() : "";
+            String curV = espeak.optString("voice", "").trim();
+            String k = (curV.isEmpty() && voiceKey != null) ? voiceKey.toLowerCase() : "";
             if (k.startsWith("hi_")) espeak.put("voice", "hi");
             else if (k.startsWith("mr_")) espeak.put("voice", "mr");
             else if (k.startsWith("te_")) espeak.put("voice", "te");
@@ -118,37 +121,30 @@ public class VoiceLangHelper {
         return s.contains("india") || s.contains("hindi") || s.contains("marathi") || s.contains("telugu")
             || s.contains("tamil") || s.contains("malayalam") || s.contains("bengali") || s.contains("gujarati")
             || s.contains("kannada") || s.contains("punjabi") || s.contains("odia") || s.contains("assamese")
-            || s.contains("sanskrit") || s.contains("nepali");
+            || s.contains("sanskrit") || s.contains("nepali") || s.contains("urdu");
     }
 
     public static List<VoiceModel> getExtraIndianVoices(File voicesDir) {
         List<VoiceModel> extras = new ArrayList<>();
         String[][] items = new String[][]{
-            {"ta_IN-kurukulla-medium", "Tamil", "India", "Kurukulla Natural", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/arjun/medium/ml_IN-arjun-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/ml/ml_IN/arjun/medium/ml_IN-arjun-medium.onnx.json", "60.5 MB"},
-            {"bn_IN-kurukulla-medium", "Bengali", "India", "Kurukulla Natural", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json", "60.2 MB"},
-            {"gu_IN-kurukulla-medium", "Gujarati", "India", "Kurukulla Natural", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/hi_IN-priyamvada-medium.onnx.json", "60.2 MB"},
-            {"kn_IN-kurukulla-medium", "Kannada", "India", "Kurukulla Natural", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/te/te_IN/maya/medium/te_IN-maya-medium.onnx.json", "60.4 MB"},
-            {"pa_IN-kurukulla-medium", "Punjabi", "India", "Kurukulla Natural", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json", "60.2 MB"},
-            {"sa_IN-kurukulla-medium", "Sanskrit", "India", "Kurukulla Vedic", "medium",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/mr/mr_IN/padmavathi/medium/mr_IN-padmavathi-medium.onnx",
-             "https://huggingface.co/rhasspy/piper-voices/resolve/main/mr/mr_IN/padmavathi/medium/mr_IN-padmavathi-medium.onnx.json", "60.1 MB"}
+            {"en_IN-spicor-medium", "English", "India", "Spicor (Indian English)", "medium",
+             "https://huggingface.co/navgurukul-ai-labs/text-to-speech-en-IN-piper/resolve/main/en_IN-dataset=spicor-english-base=ljspeech-epochs=1089.onnx",
+             "https://huggingface.co/navgurukul-ai-labs/text-to-speech-en-IN-piper/resolve/main/en_IN-dataset=spicor-english-base=ljspeech-epochs=1089.onnx.json", "63.5 MB"},
+            {"ta_IN-rasa_female-medium", "Tamil", "India", "Rasa Female", "medium",
+             "https://huggingface.co/tinisoft/piper-ta_IN-rasa_female-medium/resolve/main/ta_IN-rasa_female-medium.onnx",
+             "https://huggingface.co/tinisoft/piper-ta_IN-rasa_female-medium/resolve/main/ta_IN-rasa_female-medium.onnx.json", "63.2 MB"},
+            {"ta_IN-rasa_male-medium", "Tamil", "India", "Rasa Male", "medium",
+             "https://huggingface.co/tinisoft/piper-ta_IN-rasa_male-medium/resolve/main/ta_IN-rasa_male-medium.onnx",
+             "https://huggingface.co/tinisoft/piper-ta_IN-rasa_male-medium/resolve/main/ta_IN-rasa_male-medium.onnx.json", "63.2 MB"}
         };
         for (String[] it : items) {
             File m = new File(voicesDir, it[0] + ".onnx");
             File c = new File(voicesDir, it[0] + ".onnx.json");
             boolean dl = m.exists() && c.exists() && m.length() > 50000;
-            extras.add(new VoiceModel(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], dl));
+            extras.add(new VoiceModel(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], dl, VoiceLibraryFragment.MODE_NATURAL));
         }
         return extras;
     }
+
+    public static String getCustomPreviewUrl(String key) { return ""; }
 }

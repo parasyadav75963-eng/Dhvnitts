@@ -59,35 +59,6 @@ public class AboutActivity extends AppCompatActivity {
                 Toast.makeText(this, "No email app found", Toast.LENGTH_SHORT).show();
             }
         });
-        ViewCompat.setAccessibilityHeading(findViewById(R.id.tv_legal_heading), true);
-        findViewById(R.id.btn_privacy_policy).setOnClickListener(v -> showLegalDoc("Privacy Policy", "privacy-policy.html"));
-        findViewById(R.id.btn_terms_of_use).setOnClickListener(v -> showLegalDoc("Terms of Use", "terms-of-use.html"));
-        findViewById(R.id.btn_open_source_licenses).setOnClickListener(v -> showLegalDoc("Open-Source Licenses", "licenses.html"));
-    }
-
-    private void showLegalDoc(String title, String asset) {
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
-        LinearLayout r = new LinearLayout(this); r.setOrientation(1); r.setBackgroundColor(0xFF121212);
-        LinearLayout b = new LinearLayout(this); b.setPadding(24, 16, 24, 16);
-        b.setBackgroundColor(0xFF1F1F1F); b.setGravity(16);
-        TextView t = new TextView(this); t.setText(title); t.setTextColor(-1); t.setTextSize(18f);
-        t.setTypeface(null, Typeface.BOLD); ViewCompat.setAccessibilityHeading(t, true);
-        b.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        Button c = new Button(this); c.setText("Close"); c.setContentDescription("Close " + title);
-        c.setOnClickListener(v -> d.dismiss()); b.addView(c);
-        WebView w = new WebView(this); w.setBackgroundColor(0xFF121212);
-        w.getSettings().setJavaScriptEnabled(false);
-        w.getSettings().setAllowFileAccess(false); w.getSettings().setAllowContentAccess(false);
-        w.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
-                String u = q.getUrl().toString();
-                if (u.startsWith("http") || u.startsWith("mailto:")) { openUrl(u); return true; }
-                return false;
-            }
-        });
-        w.loadUrl("file:///android_asset/" + asset);
-        r.addView(b); r.addView(w, new LinearLayout.LayoutParams(-1, 0, 1f));
-        d.setContentView(r); d.show();
     }
 
     private void openUrl(String url) {

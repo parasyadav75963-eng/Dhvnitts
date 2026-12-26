@@ -160,8 +160,8 @@ std::string cleanEspeakFlags(const std::string& rawIpa) {
 }
 
 std::string detectCharLang(uint32_t cp, const std::string& defaultLang) {
-    if (cp >= 0x0900 && cp <= 0x097F) return "hi";
-    if (cp >= 0x0980 && cp <= 0x09FF) return "bn";
+    if (cp >= 0x0900 && cp <= 0x097F) return (defaultLang.find("mr") == 0 || defaultLang.find("ne") == 0 || defaultLang.find("sa") == 0) ? defaultLang : "hi";
+    if (cp >= 0x0980 && cp <= 0x09FF) return (defaultLang.find("as") == 0) ? defaultLang : "bn";
     if (cp >= 0x0A00 && cp <= 0x0A7F) return "pa";
     if (cp >= 0x0A80 && cp <= 0x0AFF) return "gu";
     if (cp >= 0x0B00 && cp <= 0x0B7F) return "or";
@@ -216,6 +216,10 @@ std::vector<std::string> getFallbackPhonemes(const std::string& sym) {
         {"θ", {"t", "h"}}, {"ð", {"d"}}, {"ʃ", {"s"}}, {"ʒ", {"z", "dʒ"}},
         {"ɐ", {"ə", "a", "ʌ"}}, {"ʌ", {"ə", "a", "ɐ"}}, {"ə", {"ɐ", "ʌ", "a"}},
         {"ɑ", {"a", "ɔ"}}, {"æ", {"ɛ", "e", "a"}}, {"ɛ", {"e", "æ"}}, {"ɪ", {"i", "e"}}, {"ʊ", {"u", "o"}},
+        {"ɡ", {"g"}}, {"g", {"ɡ"}}, {"t", {"ʈ", "t̪"}}, {"d", {"ɖ", "d̪"}}, {"ŋ", {"n"}}, {"ɲ", {"n"}},
+        {"c", {"tʃ", "k"}}, {"ɟ", {"dʒ", "ɡ", "g"}}, {"ɔ", {"o", "a"}}, {"ɒ", {"ɔ", "o", "a"}},
+        {"i", {"iː", "ɪ"}}, {"u", {"uː", "ʊ"}}, {"e", {"eː", "ɛ"}}, {"o", {"oː", "ɔ"}}, {"a", {"aː", "ə"}},
+        {"x", {"k"}}, {"ɣ", {"ɡ", "g"}}, {"q", {"k"}}, {"ç", {"ʃ", "s"}}, {"ʔ", {}},
         {"ː", {}}, {"ˈ", {}}, {"ˌ", {}}
     };
     if (fb.count(sym)) return fb.at(sym);
@@ -246,17 +250,18 @@ std::string normalizeCrossLangIpa(const std::string& ipa) {
 void appendPhonemeIds(const std::string& rawClause, std::vector<int64_t>& ids, int64_t pad) {
     std::string ipaClause = normalizeCrossLangIpa(rawClause);
     std::vector<uint32_t> cps = toCps(ipaClause);
-    for (uint32_t cp : cps) {
-        std::string s = fromCp(cp);
-        if ((*(curPMap ? curPMap : &phonemeIdMap)).count(s)) {
-            for (int64_t id : (*(curPMap ? curPMap : &phonemeIdMap))[s]) { ids.push_back(id); ids.push_back(pad); }
+    auto& pm = *(curPMap ? curPMap : &phonemeIdMap);
+    for (size_t i = 0; i < cps.size(); ++i) {
+        if (i + 1 < cps.size()) {
+            std::string s2 = fromCp(cps[i]) + fromCp(cps[i + 1]);
+            if (pm.count(s2)) { for (int64_t id : pm[s2]) { ids.push_back(id); ids.push_back(pad); } ++i; continue; }
+        }
+        std::string sym = fromCp(cps[i]);
+        if (pm.count(sym)) {
+            for (int64_t id : pm[sym]) { ids.push_back(id); ids.push_back(pad); }
         } else {
-            std::vector<std::string> fallbacks = getFallbackPhonemes(s);
-            for (const std::string& alt : fallbacks) {
-                if ((*(curPMap ? curPMap : &phonemeIdMap)).count(alt)) {
-                    for (int64_t id : (*(curPMap ? curPMap : &phonemeIdMap))[alt]) { ids.push_back(id); ids.push_back(pad); }
-                    break;
-                }
+            for (const std::string& alt : getFallbackPhonemes(sym)) {
+                if (pm.count(alt)) { for (int64_t id : pm[alt]) { ids.push_back(id); ids.push_back(pad); } break; }
             }
         }
     }
@@ -325,7 +330,8 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeInit(JNIEnv* env, jclass, jstring mPat
 
     try {
         if (!ortEnv) ortEnv = new Ort::Env(ORT_LOGGING_LEVEL_WARNING, "DhwaniTTS");
-        Ort::SessionOptions opts; opts.SetIntraOpNumThreads(4);
+        Ort::SessionOptions opts; opts.SetIntraOpNumThreads(3); opts.SetInterOpNumThreads(1);
+        opts.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL); opts.EnableCpuMemArena(); opts.EnableMemPattern();
         opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
         Ort::Session* newSession = new Ort::Session(*ortEnv, m, opts);
         ortSession = newSession;
@@ -378,8 +384,8 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeSynthesize(JNIEnv* env, jclass, jstrin
 
         auto mem = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeCPU);
         int64_t inShape[] = {1, (int64_t)ids.size()}, lenData[] = {(int64_t)ids.size()}, lenShape[] = {1}, scShape[] = {3};
-        float effNoise = (ids.size() < 28) ? 0.30f : (modelNoiseScale > 0.50f ? 0.50f : modelNoiseScale);
-        float effNoiseW = (ids.size() < 28) ? 0.35f : (modelNoiseW > 0.60f ? 0.60f : modelNoiseW);
+        float effNoise = (ids.size() < 28) ? 0.35f : (modelNoiseScale > 0.58f ? 0.58f : modelNoiseScale);
+        float effNoiseW = (ids.size() < 28) ? 0.42f : (modelNoiseW > 0.68f ? 0.68f : modelNoiseW);
         float modeBoost = (engineSynthMode == 3) ? 1.42f : ((engineSynthMode == 2) ? 1.25f : ((engineSynthMode == 1) ? 1.15f : 1.0f));
         float effLen = modelLengthScale / ((speed > 0.1f ? speed : 1.0f) * modeBoost);
         if (ids.size() < 20 && effLen > 0.85f) effLen *= 0.90f;
@@ -400,11 +406,11 @@ Java_com_itfb_dhwanitts_PiperEngine_nativeSynthesize(JNIEnv* env, jclass, jstrin
         size_t cnt = out.front().GetTensorTypeAndShapeInfo().GetElementCount();
         if (cnt == 0) return env->NewByteArray(0);
         size_t st = 0;
-        while (st + 160 < cnt && std::fabs(fa[st]) < 0.006f) st++;
-        st = (st > 48) ? (st - 48) : 0;
+        while (st + 160 < cnt && std::fabs(fa[st]) < 0.0035f) st++;
+        st = (st > 110) ? (st - 110) : 0;
         size_t en = cnt;
-        while (en > st + 160 && std::fabs(fa[en - 1]) < 0.006f) en--;
-        en = (en + 96 < cnt) ? (en + 96) : cnt;
+        while (en > st + 160 && std::fabs(fa[en - 1]) < 0.0035f) en--;
+        en = (en + 192 < cnt) ? (en + 192) : cnt;
         size_t outCnt = (en > st) ? (en - st) : cnt;
         jbyteArray res = env->NewByteArray((jsize)(outCnt * 2));
         jbyte* buf = env->GetByteArrayElements(res, nullptr);

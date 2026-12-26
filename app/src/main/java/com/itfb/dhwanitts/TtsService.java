@@ -246,6 +246,12 @@ public class TtsService extends TextToSpeechService {
 
         if (anyEvv) EloquenceBridge.loadPrefs(this);
         int outSr = anyEvv ? EloquenceBridge.getActiveSampleRate() : 22050;
+        if (!anyEvv) {
+            for (String tk : targetKeys) {
+                String mp = resolveModelPath(tk);
+                if (!mp.isEmpty()) { outSr = TtsAudioHelper.getCachedSampleRate(mp + ".json"); break; }
+            }
+        }
         cb.start(outSr, AudioFormat.ENCODING_PCM_16BIT, 1);
         int maxB = cb.getMaxBufferSize() > 0 ? cb.getMaxBufferSize() : 4096;
         String esp = anyPiper ? PiperEngine.setupEspeakData(this) : "";
